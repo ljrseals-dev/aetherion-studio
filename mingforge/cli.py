@@ -1,0 +1,53 @@
+from __future__ import annotations
+import argparse, json
+from pathlib import Path
+from .offline_llm import SimulatedOfflineLLM
+from .schemas import PipelineWeights
+from .renderer import render
+from .optimizer import search
+from .ming_adapter import MingCLI, TEXT_MODEL, LAYER_MODEL
+from .layer_package import package_layer_outputs
+
+def main():
+    p=argparse.ArgumentParser(prog="mingforge",description="Ming image design, layer decomposition and evaluation tools")
+    sub=p.add_subparsers(dest="cmd",required=True)
+    g=sub.add_parser("demo",help="Run the deterministic procedural demonstration; no neural model is loaded")
+    g.add_argument("--prompt",default="A luminous robot in a misty futuristic city"); g.add_argument("--out",default="artifacts/demo.png")
+    o=sub.add_parser("optimize",help="Search renderer pipeline controls on the synthetic diagnostic objective")
+    o.add_argument("--prompt",default="A luminous robot in a misty futuristic city"); o.add_argument("--trials",type=int,default=24); o.add_argument("--out",default="artifacts/search.json")
+    mg=sub.add_parser("generate",help="Run actual Ming-Image text-to-image inference")
+    mg.add_argument("--ming-repo",required=False); mg.add_argument("--model",default=TEXT_MODEL)
+    mg.add_argument("--prompt",required=True); mg.add_argument("--width",type=int,default=1024); mg.add_argument("--height",type=int,default=1024)
+    mg.add_argument("--steps",type=int,default=12); mg.add_argument("--cfg",type=float,default=1.0); mg.add_argument("--seed",type=int,default=42)
+    mg.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
+    mg.add_argument("--revision"); mg.add_argument("--offline",action="store_true"); mg.add_argument("--out",default="artifacts/ming-generation")
+    md=sub.add_parser("decompose",help="Run actual Ming-Image-0.2-Design-Layer inference on an input image")
+    md.add_argument("--ming-repo",required=False); md.add_argument("--model",default=LAYER_MODEL)
+    md.add_argument("--input-image",required=True); md.add_argument("--prompt"); md.add_argument("--num-layers",type=int)
+    md.add_argument("--resolution",type=int,choices=(512,1024),default=512); md.add_argument("--steps",type=int,default=12); md.add_argument("--cfg",type=float,default=2.0)
+    md.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
+    md.add_argument("--revision"); md.add_argument("--offline",action="store_true"); md.add_argument("--out",default="artifacts/ming-layers")
+    a=p.parse_args()
+    if a.cmd=="demo":
+        spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
+        image=render(spec,PipelineWeights()); out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True); image.save(out)
+        trace["image"]=str(out); print(json.dumps(trace,indent=2))
+    elif a.cmd=="optimize":
+        spec,_=SimulatedOfflineLLM().generate_design(a.prompt)
+        result=search(spec,a.trials); out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
+        out.write_text(json.dumps({"design":spec.to_dict(),"result":result},indent=2)); print(json.dumps(result["best"],indent=2))
+    elif a.cmd=="generate":
+        runner=MingCLI(a.ming_repo)
+        result=runner.generate(a.prompt,a.out,model=a.model,width=a.width,height=a.height,steps=a.steps,
+                               cfg=a.cfg,seed=a.seed,attention=a.attention,offline=a.offline,revision=a.revision)
+        print(json.dumps({"task":result.task,"files":[str(x) for x in result.files],
+                          "elapsed_seconds":result.elapsed_seconds,"command":result.command},indent=2))
+    elif a.cmd=="decompose":
+        runner=MingCLI(a.ming_repo)
+        result=runner.decompose(a.input_image,a.out,prompt=a.prompt,num_layers=a.num_layers,
+                                model=a.model,resolution=a.resolution,steps=a.steps,cfg=a.cfg,
+                                attention=a.attention,offline=a.offline,revision=a.revision)
+        manifest=package_layer_outputs(result.files,Path(a.out)/"packaged")
+        print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,
+                          "manifest":manifest,"command":result.command},indent=2))
+if __name__=="__main__": main()
