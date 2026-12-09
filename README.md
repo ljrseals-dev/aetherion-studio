@@ -1,6 +1,6 @@
 <div align="center">
 
-# MingForge Design Lab
+# MingForge Design Lab v2
 
 ### A real Ming-Image inference runner, layer-decomposition workbench, and offline design experiment suite
 
