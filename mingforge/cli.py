@@ -9,6 +9,8 @@ from .ming_adapter import MingCLI, TEXT_MODEL, LAYER_MODEL
 from .layer_package import package_layer_outputs
 from .llama_wrapper import LlamaDesignClient
 from .studio import init_project, save_brief, save_plan
+from .presets import PRESETS, get_preset
+from .image_ops import refine_mask, apply_mask
 
 def main():
     p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
@@ -34,6 +36,11 @@ def main():
     sp=sub.add_parser("studio-plan",help="Ask the configured local Llama model for a structured visual production plan")
     sp.add_argument("--project",required=True); sp.add_argument("--brief",required=True)
     sp.add_argument("--aspect-ratio",default="16:9"); sp.add_argument("--output-target",default="high-quality visual design")
+    sub.add_parser("presets",help="List built-in commercial, architecture, fashion, sports, documentary and game-art direction presets")
+    mr=sub.add_parser("mask-refine",help="Create a derived mask with optional threshold, feather and inversion")
+    mr.add_argument("--input",required=True); mr.add_argument("--out",required=True); mr.add_argument("--threshold",type=int); mr.add_argument("--feather",type=float,default=0.0); mr.add_argument("--invert",action="store_true")
+    ma=sub.add_parser("mask-apply",help="Apply a same-size grayscale mask to an image alpha channel")
+    ma.add_argument("--input",required=True); ma.add_argument("--mask",required=True); ma.add_argument("--out",required=True)
     a=p.parse_args()
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
@@ -57,6 +64,12 @@ def main():
         manifest=package_layer_outputs(result.files,Path(a.out)/"packaged")
         print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,
                           "manifest":manifest,"command":result.command},indent=2))
+    elif a.cmd=="presets":
+        print(json.dumps({name:get_preset(name) for name in sorted(PRESETS)},indent=2))
+    elif a.cmd=="mask-refine":
+        print(json.dumps(refine_mask(a.input,a.out,threshold=a.threshold,feather_radius=a.feather,invert=a.invert),indent=2))
+    elif a.cmd=="mask-apply":
+        print(json.dumps({"output":str(apply_mask(a.input,a.mask,a.out)),"source_preserved":True},indent=2))
     elif a.cmd=="studio-init":
         manifest=init_project(a.project,a.title)
         print(json.dumps({"project":str(Path(a.project).resolve()),"manifest":manifest},indent=2))
