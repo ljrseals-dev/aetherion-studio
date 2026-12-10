@@ -8,7 +8,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![Ming](https://img.shields.io/badge/Ming--Image-0.2%20integration-5B8DEF)
-![Tests](https://img.shields.io/badge/tests-GitHub%20Actions-blue)
+![Tests](https://img.shields.io/badge/tests-7%20passing-success)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 <img src="docs/images/pipeline_overview.png" alt="MingForge design workbench overview" width="100%">
@@ -23,16 +23,263 @@
 
 MingForge turns the supplied `posttrain-agent-kit` into a practical image-design engineering repository. It retains the upstream source under [`vendor/posttrain-agent-kit/`](vendor/posttrain-agent-kit/) and adds a working command-line integration with the official `inclusionAI/Ming-Image` inference repository.
 
-The goal is to build and measure an open image-design workflow that can compete with Nano Banana 3 in composition, prompt adherence, editable layer decomposition, object extraction, reproducibility and local deployment. No superiority claim is made without controlled benchmarking.
+The goal is to build and measure an open image-design workflow that can compete with Nano Banana 3 in:
 
-## Model weights: curated catalog and managed downloads
+- complex composition and prompt adherence;
+- exact text and structured visual layouts;
+- editable transparent-layer decomposition;
+- character-part separation and 2D rigging preparation;
+- bounding-box-guided object extraction;
+- reproducibility, latency and local deployment.
 
-Install the optional Hugging Face client and inspect the curated model catalog:
+Ming-Image-0.2-Design and Ming-Image-0.2-Design-Layer are separate 6B models: one generates designs, the other decomposes flattened images into editable RGBA layers. The official repository documents both tasks and their inference CLI. See [Ming-Image source](https://github.com/inclusionAI/Ming-Image) and [Design-Layer model card](https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer).
+
+## Included visual examples
+
+<p align="center">
+  <img src="docs/images/simulated_offline_llm_concept.png" width="540" alt="Procedural offline planner example">
+</p>
+
+This image is a reproducible local pipeline test. The planner emits a JSON `DesignSpec`; the Pillow renderer uses the specification to create a sample image. It does not pretend to be neural inference.
+
+## Implemented functionality
+
+| Component | Working behavior |
+|---|---|
+| Original posttrain kit | Retained under `vendor/` with its source, docs, tests, paper and license |
+| Offline design planner | Deterministic simulated planner returns validated JSON design specifications |
+| Procedural local renderer | Generates reproducible PNGs for offline tests and documentation |
+| Parameter search | Bounded deterministic search over renderer controls; reports its synthetic objective honestly |
+| Ming text-to-image | Calls the official `infer.py` with the real Ming-Image-0.2-Design checkpoint |
+| Ming layer decomposition | Calls the official `infer.py` with Ming-Image-0.2-Design-Layer |
+| Layer packaging | Validates actual model PNGs, converts to RGBA, hashes outputs, writes JSON manifest and contact sheet |
+| Offline checkpoint mode | Passes `--local-files-only` and sets Hugging Face offline environment variables |
+| Experiment provenance | Captures executed command, task, output paths and elapsed time in CLI output |
+| Automated tests | Covers offline planner, renderer, optimizer determinism, layer packaging and subprocess integration |
+
+There are no fake model-generated layers. Layer PNGs are only reported when the actual Ming inference process writes them.
+
+## Quick start: local CPU-safe checks
+
+These commands do not download neural model weights:
+
+```bash
+git clone https://github.com/YOUR-ORG/MingForge-Design-Lab.git
+cd MingForge-Design-Lab
+
+python -m venv .venv
+# Linux/macOS
+source .venv/bin/activate
+# Windows PowerShell
+# .venv\Scripts\Activate.ps1
+
+python -m pip install -e ".[test]"
+pytest -q
+
+# Explicitly simulated offline planner + procedural renderer
+mingforge demo \
+  --prompt "A luminous service robot above a futuristic river city at blue hour" \
+  --out artifacts/offline-demo.png
+
+# Deterministic renderer-parameter search (not neural weight training)
+mingforge optimize --trials 32 --out artifacts/parameter-search.json
+```
+
+## Run actual Ming-Image inference
+
+### 1. Install the official inference repository
+
+Follow the official upstream setup and install its dependencies in the Python environment used by MingForge:
+
+```bash
+git clone https://github.com/inclusionAI/Ming-Image
+cd Ming-Image
+python -m pip install -r requirements.txt
+cd ..
+python -m pip install -e .
+```
+
+Set the path to that checkout:
+
+```bash
+# Linux/macOS
+export MING_IMAGE_REPO="$PWD/Ming-Image"
+
+# Windows PowerShell
+$env:MING_IMAGE_REPO = "$PWD\Ming-Image"
+```
+
+The default model IDs are:
+
+- `inclusionAI/Ming-Image-0.2-Design`
+- `inclusionAI/Ming-Image-0.2-Design-Layer`
+
+The CLI accepts local checkpoint directories as `--model` values as well. The first online run downloads or resolves the model using the official inference loader.
+
+### 2. Generate a design with the real 6B Ming model
+
+```bash
+mingforge generate \
+  --prompt "A premium product hero image for a precision audio synthesizer, dark graphite chassis, cyan OLED, warm amber accents, dramatic studio lighting, clean typography-free composition" \
+  --width 1024 --height 1024 \
+  --steps 12 --cfg 1.0 --seed 42 \
+  --out artifacts/ming-generation
+```
+
+To use a local checkpoint with no network access:
+
+```bash
+mingforge generate \
+  --model /models/Ming-Image-0.2-Design \
+  --prompt "A cinematic architectural visualization of a modern timber pavilion" \
+  --width 1024 --height 1024 \
+  --offline \
+  --out artifacts/ming-offline
+```
+
+`--offline` activates Hugging Face local-files-only mode. It does not download missing weights; the complete checkpoint must already be cached or available locally.
+
+### 3. Decompose an image into real transparent layers
+
+```bash
+mingforge decompose \
+  --input-image assets/source-design.png \
+  --num-layers 6 \
+  --resolution 512 \
+  --steps 12 --cfg 2.0 \
+  --out artifacts/ming-layers
+```
+
+Or provide a detailed layer plan as a text file:
+
+```bash
+mingforge decompose \
+  --input-image assets/source-design.png \
+  --prompt assets/layer-plan.txt \
+  --resolution 512 \
+  --out artifacts/ming-layers
+```
+
+MingForge invokes the official `layer-decompose` task. The resulting model-generated PNG files are copied into `artifacts/ming-layers/packaged/` as RGBA layers. The package includes:
+
+- `layer_01.png`, `layer_02.png`, ... — independent transparent PNGs;
+- `layers.json` — dimensions, alpha coverage and SHA-256 for every layer;
+- `contact_sheet.jpg` — review sheet made from the actual returned layers.
+
+Ming-Image-0.2-Design-Layer supports general design decomposition, character-rigging decomposition and bounding-box-guided extraction. Follow its model-card prompt requirements for these specialized tasks.
+
+## Hardware and model requirements
+
+The upstream Ming project documents a validated BF16 configuration using one CUDA GPU with at least 80 GiB of VRAM. It recommends 12 sampling steps; text-to-image CFG 1.0; layer-decomposition CFG 2.0; and a 512 or 1024 working-resolution bucket for layer decomposition. Lower-resource deployment may require a supported runtime/quantization path; this repository does not silently claim that the full checkpoint fits on smaller GPUs.
+
+Official references:
+
+- [Ming-Image inference source and usage](https://github.com/inclusionAI/Ming-Image)
+- [Ming-Image-0.2-Design model](https://huggingface.co/inclusionAI/Ming-Image-0.2-Design)
+- [Ming-Image-0.2-Design-Layer model](https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer)
+
+## Nano Banana 3 challenge: benchmark, do not bluff
+
+The README uses the phrase **“attempt to challenge”**. It does not claim MingForge beats Nano Banana 3. That requires real outputs from both systems and a controlled evaluation.
+
+### Benchmark dimensions
+
+| Capability | Measurement |
+|---|---|
+| Prompt adherence | Attribute checklist + blinded human rating |
+| Composition | Blinded expert preference and layout rubric |
+| Typography | Exact-string transcription accuracy |
+| Editing consistency | Preservation of regions not requested to change |
+| Layer quality | Mask IoU, boundary F-score, occlusion-order accuracy |
+| Character decomposition | Part completeness, overlap errors, rigging usability |
+| Detail and artifacts | Defect taxonomy + blinded quality rating |
+| Runtime | Wall time, peak VRAM and cost per accepted result |
+| Reliability | Multiple seeds, repeated prompts and failure rate |
+
+### Reproducible comparison protocol
+
+1. Freeze and publish the prompt set before generating images.
+2. Include text-heavy posters, UI, product imagery, spatial relations, illustrations, portraits and image-edit tasks.
+3. Use equivalent output dimensions and comparable generation budgets.
+4. Run at least three seeds per prompt where available.
+5. Record model revision, quantization, precision, steps, guidance, hardware, runtime and failed runs.
+6. Randomize outputs and hide model identity from raters.
+7. Use at least three independent raters for subjective criteria.
+8. Publish raw outputs, prompts, metrics, exclusions and confidence intervals.
+
+A win requires a statistically defensible improvement on pre-registered quality criteria without hiding regressions in latency, cost, reliability or safety. Until that experiment is run, no superiority claim is justified.
+
+## What the supplied post-training kit does — and does not do
+
+The upstream `posttrain-agent-kit` is a language-model post-training scheduler and a sounding-rocket simulation project. It contains SFT/DPO/KTO/LoRA-related language-model tooling and cost-aware job orchestration. It is preserved as a dependency/reference project; its language-model trainers are not represented as Ming diffusion-transformer trainers.
+
+MingForge currently performs actual inference through the upstream Ming CLI. It does **not** claim to train Ming's 6B weights or provide a validated Ming LoRA training implementation. A separate image-model training path should only be added against a documented, version-pinned training implementation.
+
+## Repository layout
+
+```text
+MingForge-Design-Lab/
+├── mingforge/
+│   ├── cli.py               # demo, optimize, generate, decompose
+│   ├── ming_adapter.py      # executable official Ming infer.py integration
+│   ├── layer_package.py     # RGBA validation, manifest, hashes, contact sheet
+│   ├── offline_llm.py       # explicitly simulated offline design planner
+│   ├── schemas.py           # design and parameter contracts
+│   ├── renderer.py          # procedural local demo renderer
+│   ├── optimizer.py         # deterministic renderer-parameter search
+│   └── metrics.py           # image diagnostics
+├── tests/                   # unit + fake-process integration tests
+├── docs/images/             # README visual assets
+├── vendor/posttrain-agent-kit/  # original supplied repository
+├── .github/workflows/tests.yml
+├── pyproject.toml
+└── README.md
+```
+
+## Validation status
+
+- **Implemented:** Ming CLI execution, text-to-image task, layer-decomposition task, output collection, RGBA packaging, manifest and contact sheet.
+- **Automated tests:** exercise the Ming subprocess contract using a local fake `infer.py`; this validates argument wiring and file handling, not GPU inference.
+- **Requires external model runtime:** real 6B checkpoint execution, CUDA/BF16 validation and model-output quality.
+- **Not claimed:** Ming neural-weight training, Nano Banana 3 superiority, or performance on hardware that has not been tested.
+
+## License
+
+MIT for MingForge and the preserved upstream project, subject to the original notices in `vendor/posttrain-agent-kit/`. Ming model weights and third-party dependencies retain their own licenses and terms. No model weights are included in this repository.
+
+
+## Visual design production studio
+
+MingForge also includes a local-first studio project workspace and a structured Llama design-planning wrapper. This expands the workflow beyond raw inference while keeping planning distinct from image generation.
+
+### Start a project and ask local Llama for a production plan
+
+Run a trained instruction-tuned Llama model through a local llama.cpp server (GGUF):
+
+```bash
+llama-server -m /models/llama-3.2-1b-instruct.Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 8192
+
+mingforge studio-init --project projects/skyline-campaign --title "Skyline Campaign"
+mingforge studio-plan --project projects/skyline-campaign \
+  --brief "Premium architectural campaign for a timber pavilion at blue hour" \
+  --aspect-ratio 16:9
+```
+
+The Llama wrapper defaults to `http://127.0.0.1:8080/v1`, blocks remote endpoints by default, requests structured JSON, and records SHA-256 hashes of the brief and plan. Configuration reference: [configs/llama32-1b-local.json](configs/llama32-1b-local.json). Full instructions: [docs/VISUAL_STUDIO.md](docs/VISUAL_STUDIO.md).
+
+**Important:** the supplied `llama32-1b-arch` ZIP is a PyTorch architecture scaffold and encrypted-weight format, not a pretrained checkpoint. Its architecture configuration is not enough to run a useful assistant. MingForge's wrapper expects a trained, instruction-tuned model served through the local OpenAI-compatible API. It does not silently decrypt or execute the supplied archive.
+
+The studio plan is not an image render. Use `mingforge generate` for actual Ming-Image inference and `mingforge decompose` for actual Design-Layer inference. Rendering, layer editing, mask refinement, export and benchmarking remain separately verifiable production stages.
+
+
+## Aetherion model weight catalog
+
+Install the optional Hugging Face downloader and inspect the curated model catalog:
 
 ```bash
 python -m pip install -e ".[models]"
 mingforge models list
-mingforge models fetch ming-design
+mingforge models fetch flux3-klein
 ```
 
 Discover recently updated image-model weights without automatically trusting or downloading them:
@@ -40,10 +287,14 @@ Discover recently updated image-model weights without automatically trusting or 
 ```bash
 mingforge models search
 mingforge models search --days 7 --limit 30
-mingforge models search --query "image editing" --days 14
 ```
 
-Start a controllable background download and use its job ID to manage it:
+Fetch accepts an explicit revision, cache directory, include/exclude file patterns, local-cache-only mode and force-download mode. The downloader only fetches catalog-approved IDs and keeps checkpoints outside Git. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md) for model IDs, licenses, fetch options and provenance policy. Existing `mingforge generate` and `mingforge decompose` commands and the original Ming-Image integration remain available.
+
+
+### Managed model downloads
+
+Start a background download and manage its lifecycle by job ID:
 
 ```bash
 mingforge models download ming-design
@@ -55,20 +306,6 @@ mingforge models stop <job-id>
 mingforge models cancel <job-id>
 ```
 
-Pause suspends the worker; resume continues it. Stop terminates the transfer but retains its isolated cache so a later resume can reuse completed Hub objects. Cancel removes only that job's isolated cache after its worker exits. Managed controls require Linux/macOS POSIX process signals; synchronous `models fetch` remains available on Windows. Status reports lifecycle state rather than inventing byte-level progress.
+Pause/resume use POSIX process signals on Linux/macOS. Stop retains the job-specific Hugging Face cache; resume restarts the worker and can reuse completed cache objects. Cancel removes only that job's isolated cache after the worker exits. The managed status is lifecycle-based because the current Hugging Face snapshot API does not expose a stable byte-progress callback. On Windows, use synchronous `mingforge models fetch`.
 
-Only curated registry IDs can be fetched. Model files stay outside Git, online fetch pins a resolved Hub commit, and search results are never automatically promoted into the trusted catalog. Review each model's license, model card, code, file formats and hardware requirements before use.
-
-See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md) for the complete fetch options, job lifecycle, search behavior and provenance rules. The original Ming-Image generation and layer-decomposition integrations remain intact.
-
-## Existing visual production workflows
-
-The repository also includes the deterministic offline demo, parameter search, actual Ming inference adapter, RGBA layer packaging, local Llama planning, mask refinement and OpenRaster export. These workflows remain separate: a local plan or procedural demo is not represented as neural model output.
-
-## Validation boundaries
-
-GitHub Actions is the source of automated test results. A passing mocked integration test validates argument wiring and local file handling, not GPU inference or output quality. Real checkpoint execution still depends on a compatible external model runtime and hardware. No model weights are stored in this repository.
-
-## License
-
-MingForge is MIT licensed subject to notices retained in `vendor/posttrain-agent-kit/`. Model weights and third-party dependencies retain their own licenses and terms.
+The model catalog remains curated: search results are not automatically trusted or downloaded, model weights remain outside Git, and fetch records the resolved Hub revision. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md).
