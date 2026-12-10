@@ -42,12 +42,20 @@ def test_start_download_records_job_and_uses_worker_module(tmp_path, monkeypatch
         return SimpleNamespace(pid=4321)
 
     monkeypatch.setattr(jobs.subprocess, "Popen", fake_popen)
-    record = jobs.start_download("ming-design", revision="abc123", jobs_dir=tmp_path)
+    record = jobs.start_download(
+        "ming-design", revision="abc123",
+        allow_patterns=["*.safetensors"], ignore_patterns=["*.bin"],
+        jobs_dir=tmp_path,
+    )
     assert record["state"] == "running"
     assert record["pid"] == 4321
     assert record["revision"] == "abc123"
     assert "mingforge.download_worker" in captured["command"]
     assert "--revision" in captured["command"]
+    assert captured["command"][captured["command"].index("--include") + 1] == "*.safetensors"
+    assert captured["command"][captured["command"].index("--exclude") + 1] == "*.bin"
+    assert record["allow_patterns"] == ["*.safetensors"]
+    assert record["ignore_patterns"] == ["*.bin"]
     assert Path(record["log_path"]).is_file()
 
 
