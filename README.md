@@ -297,7 +297,7 @@ Fetch accepts an explicit revision, cache directory, include/exclude file patter
 Start a background download and manage its lifecycle by job ID:
 
 ```bash
-mingforge models download ming-design
+mingforge models download ming-design --include "*.safetensors" --include "config.json" --exclude "*.bin"
 mingforge models jobs
 mingforge models status <job-id>
 mingforge models pause <job-id>
@@ -308,4 +308,4 @@ mingforge models cancel <job-id>
 
 Pause/resume use POSIX process signals on Linux/macOS. Stop retains the job-specific Hugging Face cache; resume restarts the worker and can reuse completed cache objects. Cancel removes only that job's isolated cache after the worker exits. The managed status is lifecycle-based because the current Hugging Face snapshot API does not expose a stable byte-progress callback. On Windows, use synchronous `mingforge models fetch`.
 
-The model catalog remains curated: search results are not automatically trusted or downloaded, model weights remain outside Git, and fetch records the resolved Hub revision. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md).
+Managed downloads accept repeatable include/exclude filters. The model catalog remains curated: search results are not automatically trusted or downloaded, model weights remain outside Git, and fetch records the resolved Hub revision. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md).
