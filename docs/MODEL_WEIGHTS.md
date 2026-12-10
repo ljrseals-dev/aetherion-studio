@@ -35,7 +35,7 @@ Fetch options include immutable revision pinning, cache location, include/exclud
 Start a managed job to receive a job ID:
 
 ```bash
-mingforge models download ming-design
+mingforge models download ming-design --include "*.safetensors" --include "config.json" --exclude "*.bin"
 mingforge models jobs
 mingforge models status <job-id>
 mingforge models pause <job-id>
@@ -49,7 +49,8 @@ mingforge models cancel <job-id>
 - **Cancel** terminates the transfer and removes only that job's isolated cache after the worker exits. It does not delete other jobs' caches or files in a user-supplied shared cache.
 - Controls require POSIX process signals (Linux/macOS). On Windows, use synchronous `models fetch`.
 - Status is lifecycle-based. Hugging Face's snapshot downloader does not expose a stable byte-progress callback through this wrapper, so the CLI does not invent a percentage.
-- Each job records its model ID, requested/resolved revision, process ID, state, snapshot path and log path.
+- Each job records its model ID, requested/resolved revision, include/exclude filters, process ID, state, snapshot path and log path.
+- Managed downloads accept repeatable `--include` and `--exclude` file patterns, like synchronous fetch.
 
 ## Search for newly updated weights
 
