@@ -7,7 +7,7 @@ from .renderer import render
 from .optimizer import search
 from .ming_adapter import MingCLI, TEXT_MODEL, LAYER_MODEL
 from .layer_package import package_layer_outputs
-from .llama_wrapper import LlamaDesignClient
+from .llama_wrapper import LlamaDesignClient, LlamaConfig
 from .studio import init_project, save_brief, save_plan
 from .presets import PRESETS, get_preset
 from .image_ops import refine_mask, apply_mask
@@ -35,7 +35,7 @@ def main():
     si.add_argument("--project",required=True); si.add_argument("--title",required=True)
     sp=sub.add_parser("studio-plan",help="Ask the configured local Llama model for a structured visual production plan")
     sp.add_argument("--project",required=True); sp.add_argument("--brief",required=True)
-    sp.add_argument("--aspect-ratio",default="16:9"); sp.add_argument("--output-target",default="high-quality visual design")
+    sp.add_argument("--aspect-ratio",default="16:9"); sp.add_argument("--output-target",default="high-quality visual design"); sp.add_argument("--llama-config",default="configs/llama32-1b-local.json")
     sub.add_parser("presets",help="List built-in commercial, architecture, fashion, sports, documentary and game-art direction presets")
     mr=sub.add_parser("mask-refine",help="Create a derived mask with optional threshold, feather and inversion")
     mr.add_argument("--input",required=True); mr.add_argument("--out",required=True); mr.add_argument("--threshold",type=int); mr.add_argument("--feather",type=float,default=0.0); mr.add_argument("--invert",action="store_true")
@@ -75,7 +75,7 @@ def main():
         print(json.dumps({"project":str(Path(a.project).resolve()),"manifest":manifest},indent=2))
     elif a.cmd=="studio-plan":
         brief_path=save_brief(a.project,a.brief)
-        plan=LlamaDesignClient().plan(a.brief,aspect_ratio=a.aspect_ratio,output_target=a.output_target)
+        plan=LlamaDesignClient(LlamaConfig.from_file(a.llama_config)).plan(a.brief,aspect_ratio=a.aspect_ratio,output_target=a.output_target)
         plan_path=save_plan(a.project,plan,brief_path)
         print(json.dumps({"plan":str(plan_path),"status":"planned-not-rendered",
                           "project":str(Path(a.project).resolve())},indent=2))
