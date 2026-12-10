@@ -11,6 +11,7 @@ from .llama_wrapper import LlamaDesignClient, LlamaConfig
 from .studio import init_project, save_brief, save_plan
 from .presets import PRESETS, get_preset
 from .image_ops import refine_mask, apply_mask
+from .export import export_openraster
 
 def main():
     p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
@@ -41,6 +42,9 @@ def main():
     mr.add_argument("--input",required=True); mr.add_argument("--out",required=True); mr.add_argument("--threshold",type=int); mr.add_argument("--feather",type=float,default=0.0); mr.add_argument("--invert",action="store_true")
     ma=sub.add_parser("mask-apply",help="Apply a same-size grayscale mask to an image alpha channel")
     ma.add_argument("--input",required=True); ma.add_argument("--mask",required=True); ma.add_argument("--out",required=True)
+    eo=sub.add_parser("export-ora",help="Package editable RGBA layers into an OpenRaster project")
+    eo.add_argument("--layer",action="append",required=True,help="Layer in bottom-to-top order as NAME=PATH")
+    eo.add_argument("--out",required=True)
     a=p.parse_args()
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
