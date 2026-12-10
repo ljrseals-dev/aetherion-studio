@@ -88,6 +88,9 @@ def search_updated_models(query: str | None = None, *, days: int = 30, limit: in
     results: list[dict[str, Any]] = []
     for model in api.list_models(search=query, sort="lastModified", direction=-1, limit=limit * 5):
         tags = set(getattr(model, "tags", []) or [])
+        pipeline_tag = getattr(model, "pipeline_tag", None)
+        if pipeline_tag:
+            tags.add(pipeline_tag)
         if not tags.intersection(image_tags):
             continue
         modified = getattr(model, "last_modified", None)
