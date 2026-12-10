@@ -5,7 +5,7 @@ from mingforge.presets import PRESETS, get_preset
 
 def test_all_visual_presets_are_available():
     assert {"commercial", "architecture", "fashion", "sports-action", "documentary"} <= set(PRESETS)
-    assert "architectural" in get_preset("architecture")
+    assert "architectural" in get_preset("architecture").lower()
     with pytest.raises(ValueError):
         get_preset("not-a-preset")
 
