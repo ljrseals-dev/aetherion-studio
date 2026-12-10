@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "models": [
+    {
+      "id": "ming-design",
+      "name": "Ming-Image-0.2-Design",
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design",
+      "task": "text-to-image",
+      "license": "MIT",
+      "source_url": "https://huggingface.co/inclusionAI/Ming-Image-0.2-Design",
+      "notes": "Preserved primary Aetherion/MingForge generation integration; upstream validated BF16 configuration requires 80 GiB VRAM."
+    },
+    {
+      "id": "ming-layer",
+      "name": "Ming-Image-0.2-Design-Layer",
+      "repo_id": "inclusionAI/Ming-Image-0.2-Design-Layer",
+      "task": "image-decomposition",
+      "license": "MIT",
+      "source_url": "https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer",
+      "notes": "Preserve the existing MingForge layer-decomposition adapter and provenance."
+    },
+    {
+      "id": "flux3-klein",
+      "name": "FLUX 3 Image Klein",
+      "repo_id": "black-forest-labs/flux-3-image-klein",
+      "task": "text-to-image,image-editing,multi-reference",
+      "license": "FLUX Kommunity License",
+      "source_url": "https://huggingface.co/black-forest-labs/flux-3-image-klein",
+      "notes": "Distilled BF16 checkpoint; up to 10 reference images. Review the model license before commercial deployment."
+    },
+    {
+      "id": "qwen-edit-2511",
+      "name": "Qwen-Image-Edit-2511",
+      "repo_id": "Qwen/Qwen-Image-Edit-2511",
+      "task": "image-editing",
+      "license": "Apache-2.0",
+      "source_url": "https://huggingface.co/Qwen/Qwen-Image-Edit-2511",
+      "notes": "20B parameters; substantial storage and memory requirements."
+    },
+    {
+      "id": "z-image-turbo",
+      "name": "Z-Image-Turbo",
+      "repo_id": "Tongyi-MAI/Z-Image-Turbo",
+      "task": "text-to-image",
+      "license": "Apache-2.0",
+      "source_url": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+      "notes": "Fast image-generation candidate; check runtime and VRAM before deployment."
+    },
+    {
+      "id": "ideogram-46-dev",
+      "name": "Ideogram 4.6 dev",
+      "repo_id": "ideogram-ai/Ideogram-4.6-dev",
+      "task": "text-to-image,image-editing",
+      "license": "Ideogram 4.6 Non-Commercial",
+      "source_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev",
+      "notes": "9.3B parameters. Weight license is non-commercial, with a limited commercial exception for organizations below USD 1M annual revenue; hosted/API use requires separate permission."
+    },
+    {
+      "id": "depth-anything-v2-small",
+      "name": "Depth Anything V2 Small",
+      "repo_id": "depth-anything/Depth-Anything-V2-Small-hf",
+      "task": "depth-estimation",
+      "license": "Apache-2.0",
+      "source_url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf",
+      "notes": "Lightweight depth-estimation checkpoint."
+    }
+  ]
+}
