@@ -13,12 +13,12 @@ python -m pip install -e ".[models]"
 The model catalog is the source of truth for selectable weights. The current repository exposes the workflow through the Studio's model-catalog CLI; a graphical weights form is not present in this repository yet.
 
 ```bash
-aetherion models list
-aetherion models fetch flux3-klein
-aetherion models fetch ming-design --revision <commit-or-tag>
-aetherion models fetch ming-design --cache-dir /models/aetherion
-aetherion models fetch ming-design --include "model.safetensors" --include "config.json"
-aetherion models fetch ming-design --local-files-only
+mingforge models list
+mingforge models fetch flux3-klein
+mingforge models fetch ming-design --revision <commit-or-tag>
+mingforge models fetch ming-design --cache-dir /models/aetherion
+mingforge models fetch ming-design --include "model.safetensors" --include "config.json"
+mingforge models fetch ming-design --local-files-only
 ```
 
 The `mingforge` compatibility executable remains available:
@@ -35,13 +35,13 @@ Fetch options include immutable revision pinning, cache location, include/exclud
 Start a managed job to receive a job ID:
 
 ```bash
-aetherion models download ming-design
-aetherion models jobs
-aetherion models status <job-id>
-aetherion models pause <job-id>
-aetherion models resume <job-id>
-aetherion models stop <job-id>
-aetherion models cancel <job-id>
+mingforge models download ming-design
+mingforge models jobs
+mingforge models status <job-id>
+mingforge models pause <job-id>
+mingforge models resume <job-id>
+mingforge models stop <job-id>
+mingforge models cancel <job-id>
 ```
 
 - **Pause** suspends the worker process; **resume** continues it.
@@ -54,9 +54,9 @@ aetherion models cancel <job-id>
 ## Search for newly updated weights
 
 ```bash
-aetherion models search
-aetherion models search --days 7 --limit 30
-aetherion models search --query "image editing" --days 14
+mingforge models search
+mingforge models search --days 7 --limit 30
+mingforge models search --query "image editing" --days 14
 ```
 
 This queries Hugging Face Hub for recently modified models tagged for image generation, editing, segmentation or depth estimation. Search never downloads or executes a discovered model. Review the model card, source organization, license, file formats, model code, safety history and hardware requirements before adding an entry to the curated registry.
