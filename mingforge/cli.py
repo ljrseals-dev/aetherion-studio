@@ -74,6 +74,12 @@ def main():
         print(json.dumps(refine_mask(a.input,a.out,threshold=a.threshold,feather_radius=a.feather,invert=a.invert),indent=2))
     elif a.cmd=="mask-apply":
         print(json.dumps({"output":str(apply_mask(a.input,a.mask,a.out)),"source_preserved":True},indent=2))
+    elif a.cmd=="export-ora":
+        layers=[]
+        for value in a.layer:
+            if "=" not in value: raise ValueError("--layer must be NAME=PATH")
+            name,path=value.split("=",1); layers.append({"name":name,"path":path})
+        print(json.dumps({"output":str(export_openraster(layers,a.out)),"layers":len(layers)},indent=2))
     elif a.cmd=="studio-init":
         manifest=init_project(a.project,a.title)
         print(json.dumps({"project":str(Path(a.project).resolve()),"manifest":manifest},indent=2))
