@@ -106,3 +106,18 @@ mingforge mask-apply --input subject.png --mask project/masks/subject-soft.png \
 ```
 
 Mask application requires matching image/mask dimensions. The source image and original mask are preserved. These are deterministic image operations, not AI segmentation; segmentation model adapters remain a separate future integration.
+
+
+## Editable layered export
+
+When actual RGBA layer files exist, package them as an OpenRaster project (`.ora`), which can be opened by compatible raster editors such as Krita and GIMP:
+
+```bash
+mingforge export-ora \
+  --layer "Background=project/layers/background.png" \
+  --layer "Subject=project/layers/subject.png" \
+  --layer "Foreground=project/layers/foreground.png" \
+  --out project/exports/campaign.ora
+```
+
+Supply layers in bottom-to-top order. The exporter writes individual PNG layers, layer metadata, a merged preview and thumbnail. It refuses mismatched canvas dimensions and preserves the input files. It does not synthesize missing layers or claim segmentation has occurred.
