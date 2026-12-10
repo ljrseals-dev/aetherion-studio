@@ -17,9 +17,35 @@ mingforge models fetch flux3-klein --include "model.safetensors" --include "conf
 mingforge models fetch ming-design --revision <commit-or-tag>
 mingforge models fetch ming-design --cache-dir /models/aetherion
 mingforge models fetch ming-design --local-files-only
+
+# Managed transfer with pause/resume/stop/cancel controls
+mingforge models download ming-design
+mingforge models jobs
+mingforge models pause <job-id>
+mingforge models resume <job-id>
+mingforge models stop <job-id>
+mingforge models cancel <job-id>
 ```
 
 The downloader resolves the current Hub revision to a commit SHA before snapshot download and reports that revision. HF_TOKEN is read from the environment for gated/private repositories; tokens are never accepted as command-line arguments or written to the catalog. Downloads use the Hugging Face Hub cache and are not copied into the repository. Only IDs already present in models/registry.json can be fetched.
+
+## Managed downloads: pause, resume, stop and cancel
+
+Use `models download` to start a background transfer and receive a job ID:
+
+```bash
+mingforge models download ming-design
+mingforge models jobs
+mingforge models status <job-id>
+mingforge models pause <job-id>
+mingforge models resume <job-id>
+mingforge models stop <job-id>
+mingforge models cancel <job-id>
+```
+
+Pause and resume suspend/continue the worker process on Linux/macOS. Stop terminates the current transfer but retains its job-specific Hugging Face cache so a later fetch can reuse completed cache objects. Cancel terminates the transfer and removes that job's isolated cache after the worker exits. Cancel does not delete other jobs' caches or files in a user-supplied shared cache. The managed controls currently require POSIX process signals; Windows users can still use the synchronous `models fetch` command.
+
+The job status records lifecycle state, PID, model ID, resolved revision after completion, snapshot path and log path. Hugging Face's snapshot downloader does not expose a stable byte-level progress callback through this wrapper, so the current status is lifecycle-based rather than a fabricated percentage. Logs are written to the per-job `download.log`.
 
 ## Search for newly updated weights
 
