@@ -78,7 +78,9 @@ def test_control_download_sends_expected_signal_and_persists_state(
             raise ProcessLookupError
     monkeypatch.setattr(jobs.os, "kill", fake_kill)
     result = jobs.control_download(job_id, action, jobs_dir=tmp_path)
-    assert calls == [(1234, sig)]
+    assert calls[0] == (1234, sig)
+    if action == "stop":
+        assert calls[1] == (1234, 0)
     assert result["state"] == expected
     assert jobs.get_download_job(job_id, jobs_dir=tmp_path)["state"] == expected
 
