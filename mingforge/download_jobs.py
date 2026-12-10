@@ -126,6 +126,8 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
     if record.get("state") not in allowed_states:
         raise RuntimeError(f"Cannot {action} a job in state {record.get('state')!r}")
     try:
+        if record.get("state") == "paused" and action in {"stop", "cancel"}:
+            os.kill(pid, signal.SIGCONT)
         os.kill(pid, sig)
     except ProcessLookupError:
         record["state"] = "finished-unknown"
