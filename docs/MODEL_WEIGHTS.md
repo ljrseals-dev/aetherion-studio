@@ -8,49 +8,65 @@ Aetherion keeps model weights outside Git. The catalog records Hugging Face repo
 python -m pip install -e ".[models]"
 ```
 
-## Catalog and fetch
+## Weights form: browse, filter and fetch
+
+The model catalog is the source of truth for selectable weights. The current repository exposes the workflow through the Studio's model-catalog CLI; a graphical weights form is not present in this repository yet.
+
+```bash
+aetherion models list
+aetherion models fetch flux3-klein
+aetherion models fetch ming-design --revision <commit-or-tag>
+aetherion models fetch ming-design --cache-dir /models/aetherion
+aetherion models fetch ming-design --include "model.safetensors" --include "config.json"
+aetherion models fetch ming-design --local-files-only
+```
+
+The `mingforge` compatibility executable remains available:
 
 ```bash
 mingforge models list
-mingforge models fetch flux3-klein
-mingforge models fetch flux3-klein --include "model.safetensors" --include "config.json" --include "ae.safetensors" --include "text_encoder/*"
-mingforge models fetch ming-design --revision <commit-or-tag>
-mingforge models fetch ming-design --cache-dir /models/aetherion
-mingforge models fetch ming-design --local-files-only
+mingforge models fetch ming-design
 ```
 
-The downloader resolves the current Hub revision to a commit SHA before snapshot download and reports that revision. HF_TOKEN is read from the environment for gated/private repositories; tokens are never accepted as command-line arguments or written to the catalog. Downloads use the Hugging Face Hub cache and are not copied into the repository. Only IDs already present in models/registry.json can be fetched.
+Fetch options include immutable revision pinning, cache location, include/exclude patterns, local-cache-only mode and force-download mode. HF_TOKEN is read from the environment for gated/private repositories; tokens are never accepted as command-line arguments or written to the catalog. Downloads use the Hugging Face Hub cache and are not copied into the repository. Only IDs already present in models/registry.json can be fetched.
+
+## Managed downloads: pause, resume, stop and cancel
+
+Start a managed job to receive a job ID:
+
+```bash
+aetherion models download ming-design
+aetherion models jobs
+aetherion models status <job-id>
+aetherion models pause <job-id>
+aetherion models resume <job-id>
+aetherion models stop <job-id>
+aetherion models cancel <job-id>
+```
+
+- **Pause** suspends the worker process; **resume** continues it.
+- **Stop** terminates the current transfer but retains the job-specific cache. Resume restarts the worker and can reuse completed Hub cache objects.
+- **Cancel** terminates the transfer and removes only that job's isolated cache after the worker exits. It does not delete other jobs' caches or files in a user-supplied shared cache.
+- Controls require POSIX process signals (Linux/macOS). On Windows, use synchronous `models fetch`.
+- Status is lifecycle-based. Hugging Face's snapshot downloader does not expose a stable byte-progress callback through this wrapper, so the CLI does not invent a percentage.
+- Each job records its model ID, requested/resolved revision, process ID, state, snapshot path and log path.
 
 ## Search for newly updated weights
 
 ```bash
-mingforge models search
-mingforge models search --days 7 --limit 30
-mingforge models search --query "image editing" --days 14
+aetherion models search
+aetherion models search --days 7 --limit 30
+aetherion models search --query "image editing" --days 14
 ```
 
-This queries Hugging Face Hub for recently modified models tagged for image generation, editing, segmentation or depth estimation. Search results are discovery candidates, not trusted additions: review the model card, source organization, license, file formats, model code, safety history and hardware requirements before adding an entry to the curated registry. Search never downloads or executes a discovered model.
+This queries Hugging Face Hub for recently modified models tagged for image generation, editing, segmentation or depth estimation. Search never downloads or executes a discovered model. Review the model card, source organization, license, file formats, model code, safety history and hardware requirements before adding an entry to the curated registry.
 
-## Current catalog
-
-| ID | Model | Purpose | License note |
-|---|---|---|---|
-| ming-design | inclusionAI/Ming-Image-0.2-Design | Design generation | MIT |
-| ming-layer | inclusionAI/Ming-Image-0.2-Design-Layer | Layer decomposition | MIT |
-| flux3-klein | Black Forest Labs FLUX 3 Image Klein | Generation and editing | FLUX Kommunity License; read terms |
-| qwen-edit-2511 | Qwen-Image-Edit-2511 | Image editing | Apache-2.0 |
-| z-image-turbo | Z-Image-Turbo | Fast image generation | Apache-2.0 |
-| ideogram-46-dev | Ideogram 4.6 dev | Generation and editing | Non-commercial with limited revenue exception |
-| depth-anything-v2-small | Depth Anything V2 Small | Depth estimation | Apache-2.0 |
-
-Ming's original model IDs, upstream links and inference path remain unchanged. This catalog is additive and does not replace the MingForge generate or decompose commands.
-
-## Security and provenance
+## Catalog and provenance
 
 - Model files are never committed to Git.
-- The fetch interface accepts only curated catalog IDs; it does not accept arbitrary repository IDs.
-- A fetch resolves and reports an immutable Hub commit revision before downloading.
-- Search results are not automatically promoted into the trusted catalog.
-- Prefer safetensors and documented inference code. Do not execute repository-provided Python model code as part of fetching.
-- Review each model's license independently. Open weights does not mean unrestricted commercial use.
-- For reproducible releases, record the resolved revision, catalog entry, license, cache path and any local SHA-256 audit in the experiment record.
+- Fetch accepts only curated catalog IDs, not arbitrary repository IDs.
+- Online fetch resolves and reports an immutable Hub commit revision before downloading.
+- Prefer safetensors and documented inference code. Fetch does not execute repository-provided Python model code.
+- Review each model's license independently; open weights do not imply unrestricted commercial use.
+- Record the resolved revision, catalog entry, license and local SHA-256 audit in experiment provenance.
+- Ming-Image's original model IDs, inference adapter and layer-decomposition workflow remain unchanged.
