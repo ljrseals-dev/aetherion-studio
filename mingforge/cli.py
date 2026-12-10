@@ -12,6 +12,7 @@ from .studio import init_project, save_brief, save_plan
 from .presets import PRESETS, get_preset
 from .image_ops import refine_mask, apply_mask
 from .export import export_openraster
+from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updated_models
 
 def main():
     p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
@@ -45,6 +46,21 @@ def main():
     eo=sub.add_parser("export-ora",help="Package editable RGBA layers into an OpenRaster project")
     eo.add_argument("--layer",action="append",required=True,help="Layer in bottom-to-top order as NAME=PATH")
     eo.add_argument("--out",required=True)
+    models=sub.add_parser("models",help="List, fetch and discover Aetherion model weights")
+    model_sub=models.add_subparsers(dest="models_cmd",required=True)
+    model_sub.add_parser("list",help="List registered models and license notes")
+    mf=model_sub.add_parser("fetch",help="Fetch a registered model snapshot from Hugging Face")
+    mf.add_argument("model_id",help="Stable catalog ID; see models list")
+    mf.add_argument("--revision",help="Optional branch, tag or commit; defaults to current Hub commit and pins that SHA")
+    mf.add_argument("--cache-dir",default=str(DEFAULT_CACHE))
+    mf.add_argument("--include",action="append",dest="allow_patterns",help="Restrict downloaded paths; repeatable")
+    mf.add_argument("--exclude",action="append",dest="ignore_patterns",help="Skip matching paths; repeatable")
+    mf.add_argument("--local-files-only",action="store_true")
+    mf.add_argument("--force-download",action="store_true")
+    ms=model_sub.add_parser("search",help="Search recently updated Hugging Face image-model weights")
+    ms.add_argument("--query",help="Optional Hub search term")
+    ms.add_argument("--days",type=int,default=30)
+    ms.add_argument("--limit",type=int,default=20)
     a=p.parse_args()
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
@@ -89,4 +105,13 @@ def main():
         plan_path=save_plan(a.project,plan,brief_path)
         print(json.dumps({"plan":str(plan_path),"status":"planned-not-rendered",
                           "project":str(Path(a.project).resolve())},indent=2))
+    elif a.cmd=="models" and a.models_cmd=="list":
+        print(json.dumps(list_models(),indent=2))
+    elif a.cmd=="models" and a.models_cmd=="fetch":
+        print(json.dumps(fetch_model(a.model_id,revision=a.revision,cache_dir=a.cache_dir,
+                                     allow_patterns=a.allow_patterns,ignore_patterns=a.ignore_patterns,
+                                     local_files_only=a.local_files_only,force_download=a.force_download),indent=2))
+    elif a.cmd=="models" and a.models_cmd=="search":
+        print(json.dumps(search_updated_models(a.query,days=a.days,limit=a.limit),indent=2))
+
 if __name__=="__main__": main()
