@@ -270,3 +270,23 @@ The Llama wrapper defaults to `http://127.0.0.1:8080/v1`, blocks remote endpoint
 **Important:** the supplied `llama32-1b-arch` ZIP is a PyTorch architecture scaffold and encrypted-weight format, not a pretrained checkpoint. Its architecture configuration is not enough to run a useful assistant. MingForge's wrapper expects a trained, instruction-tuned model served through the local OpenAI-compatible API. It does not silently decrypt or execute the supplied archive.
 
 The studio plan is not an image render. Use `mingforge generate` for actual Ming-Image inference and `mingforge decompose` for actual Design-Layer inference. Rendering, layer editing, mask refinement, export and benchmarking remain separately verifiable production stages.
+
+
+## Aetherion model weight catalog
+
+Install the optional Hugging Face downloader and inspect the curated model catalog:
+
+```bash
+python -m pip install -e ".[models]"
+mingforge models list
+mingforge models fetch flux3-klein
+```
+
+Discover recently updated image-model weights without automatically trusting or downloading them:
+
+```bash
+mingforge models search
+mingforge models search --days 7 --limit 30
+```
+
+Fetch accepts an explicit revision, cache directory, include/exclude file patterns, local-cache-only mode and force-download mode. The downloader only fetches catalog-approved IDs and keeps checkpoints outside Git. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md) for model IDs, licenses, fetch options and provenance policy. Existing `mingforge generate` and `mingforge decompose` commands and the original Ming-Image integration remain available.
