@@ -39,3 +39,9 @@ def test_duplicate_project_init_refuses_overwrite(tmp_path):
     init_project(tmp_path, "one")
     with pytest.raises(FileExistsError):
         init_project(tmp_path, "two")
+
+def test_checked_in_llama_config_loads():
+    from pathlib import Path
+    config = LlamaConfig.from_file(Path("configs/llama32-1b-local.json"))
+    assert config.base_url == "http://127.0.0.1:8080/v1"
+    assert config.require_loopback is True
