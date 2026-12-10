@@ -72,10 +72,9 @@ def test_control_download_sends_expected_signal_and_persists_state(
 ):
     job_id, _, _ = _record(tmp_path, state=initial)
     calls = []
-    monkeypatch.setattr(jobs.os, "kill", lambda pid, sent: calls.append((pid, sent)))
     def fake_kill(pid, sent):
         calls.append((pid, sent))
-        if sent == 0:
+        if sent == 0 and action == "stop":
             raise ProcessLookupError
     monkeypatch.setattr(jobs.os, "kill", fake_kill)
     result = jobs.control_download(job_id, action, jobs_dir=tmp_path)
