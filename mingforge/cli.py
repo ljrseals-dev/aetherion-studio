@@ -7,9 +7,11 @@ from .renderer import render
 from .optimizer import search
 from .ming_adapter import MingCLI, TEXT_MODEL, LAYER_MODEL
 from .layer_package import package_layer_outputs
+from .llama_wrapper import LlamaDesignClient
+from .studio import init_project, save_brief, save_plan
 
 def main():
-    p=argparse.ArgumentParser(prog="mingforge",description="Ming image design, layer decomposition and evaluation tools")
+    p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
     sub=p.add_subparsers(dest="cmd",required=True)
     g=sub.add_parser("demo",help="Run the deterministic procedural demonstration; no neural model is loaded")
     g.add_argument("--prompt",default="A luminous robot in a misty futuristic city"); g.add_argument("--out",default="artifacts/demo.png")
@@ -27,6 +29,11 @@ def main():
     md.add_argument("--resolution",type=int,choices=(512,1024),default=512); md.add_argument("--steps",type=int,default=12); md.add_argument("--cfg",type=float,default=2.0)
     md.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
     md.add_argument("--revision"); md.add_argument("--offline",action="store_true"); md.add_argument("--out",default="artifacts/ming-layers")
+    si=sub.add_parser("studio-init",help="Create a structured visual-design project workspace")
+    si.add_argument("--project",required=True); si.add_argument("--title",required=True)
+    sp=sub.add_parser("studio-plan",help="Ask the configured local Llama model for a structured visual production plan")
+    sp.add_argument("--project",required=True); sp.add_argument("--brief",required=True)
+    sp.add_argument("--aspect-ratio",default="16:9"); sp.add_argument("--output-target",default="high-quality visual design")
     a=p.parse_args()
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
@@ -50,4 +57,13 @@ def main():
         manifest=package_layer_outputs(result.files,Path(a.out)/"packaged")
         print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,
                           "manifest":manifest,"command":result.command},indent=2))
+    elif a.cmd=="studio-init":
+        manifest=init_project(a.project,a.title)
+        print(json.dumps({"project":str(Path(a.project).resolve()),"manifest":manifest},indent=2))
+    elif a.cmd=="studio-plan":
+        brief_path=save_brief(a.project,a.brief)
+        plan=LlamaDesignClient().plan(a.brief,aspect_ratio=a.aspect_ratio,output_target=a.output_target)
+        plan_path=save_plan(a.project,plan,brief_path)
+        print(json.dumps({"plan":str(plan_path),"status":"planned-not-rendered",
+                          "project":str(Path(a.project).resolve())},indent=2))
 if __name__=="__main__": main()
