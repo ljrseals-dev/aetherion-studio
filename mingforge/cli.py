@@ -13,6 +13,7 @@ from .presets import PRESETS, get_preset
 from .image_ops import refine_mask, apply_mask
 from .export import export_openraster
 from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updated_models
+from .download_jobs import start_download, list_download_jobs, get_download_job, control_download
 
 def main():
     p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
@@ -61,6 +62,15 @@ def main():
     ms.add_argument("--query",help="Optional Hub search term")
     ms.add_argument("--days",type=int,default=30)
     ms.add_argument("--limit",type=int,default=20)
+    mstart=model_sub.add_parser("download",help="Start a controllable background model download")
+    mstart.add_argument("model_id")
+    mstart.add_argument("--revision")
+    model_sub.add_parser("jobs",help="List model download jobs")
+    mstatus=model_sub.add_parser("status",help="Show a model download job")
+    mstatus.add_argument("job_id")
+    for action in ("pause","resume","stop","cancel"):
+        control=model_sub.add_parser(action,help=f"{action.title()} a model download job")
+        control.add_argument("job_id")
     a=p.parse_args()
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
@@ -113,5 +123,13 @@ def main():
                                      local_files_only=a.local_files_only,force_download=a.force_download),indent=2))
     elif a.cmd=="models" and a.models_cmd=="search":
         print(json.dumps(search_updated_models(a.query,days=a.days,limit=a.limit),indent=2))
+    elif a.cmd=="models" and a.models_cmd=="download":
+        print(json.dumps(start_download(a.model_id,revision=a.revision),indent=2))
+    elif a.cmd=="models" and a.models_cmd=="jobs":
+        print(json.dumps(list_download_jobs(),indent=2))
+    elif a.cmd=="models" and a.models_cmd=="status":
+        print(json.dumps(get_download_job(a.job_id),indent=2))
+    elif a.cmd=="models" and a.models_cmd in {"pause","resume","stop","cancel"}:
+        print(json.dumps(control_download(a.job_id,a.models_cmd),indent=2))
 
 if __name__=="__main__": main()
