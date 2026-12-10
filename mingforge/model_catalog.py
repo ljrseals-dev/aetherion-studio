@@ -49,9 +49,11 @@ def fetch_model(
 
     entry = models[model_id]
     repo_id = entry["repo_id"]
-    api = HfApi()
-    info = api.model_info(repo_id, revision=revision, files_metadata=False, token=os.getenv("HF_TOKEN"))
-    resolved_revision = revision or info.sha
+    if local_files_only:
+        resolved_revision = revision or "main"
+    else:
+        info = HfApi().model_info(repo_id, revision=revision, files_metadata=False, token=os.getenv("HF_TOKEN"))
+        resolved_revision = revision or info.sha
     snapshot = snapshot_download(
         repo_id=repo_id,
         revision=resolved_revision,
