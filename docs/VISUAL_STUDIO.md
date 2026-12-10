@@ -11,7 +11,7 @@ MingForge now has a project workspace format, a detailed visual-director prompt,
 The client speaks the OpenAI-compatible chat-completions API exposed by llama.cpp server (or another compatible local runtime). Default endpoint is loopback-only:
 
 ```bash
-llama-server -m /models/llama-3.2-1b-instruct.Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 8192
+llama-server -m /models/llama-3.2-1b-instruct.Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 8192 --alias llama-3.2-1b-instruct
 ```
 
 Use `configs/llama32-1b-local.json` as the checked-in reference. Environment overrides:
@@ -55,7 +55,7 @@ The model returns a structured JSON plan. Treat it as a draft for human review. 
 mingforge studio-init --project projects/skyline-campaign --title "Skyline Campaign"
 mingforge studio-plan --project projects/skyline-campaign \
   --brief "Create a premium architectural campaign for a timber pavilion at blue hour." \
-  --aspect-ratio 16:9
+  --aspect-ratio 16:9 --llama-config configs/llama32-1b-local.json
 ```
 
 Workspace layout:
