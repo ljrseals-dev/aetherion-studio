@@ -46,6 +46,10 @@ def _worker_command(job_file: Path, record: dict[str, Any]) -> list[str]:
     ]
     if record.get("revision"):
         command.extend(["--revision", record["revision"]])
+    for pattern in record.get("allow_patterns", []):
+        command.extend(["--include", pattern])
+    for pattern in record.get("ignore_patterns", []):
+        command.extend(["--exclude", pattern])
     return command
 
 
@@ -53,6 +57,8 @@ def start_download(
     model_id: str,
     *,
     revision: str | None = None,
+    allow_patterns: list[str] | None = None,
+    ignore_patterns: list[str] | None = None,
     jobs_dir: Path = JOBS_DIR,
 ) -> dict[str, Any]:
     if os.name == "nt" or not all(hasattr(signal, name) for name in ("SIGSTOP", "SIGCONT")):
@@ -68,6 +74,8 @@ def start_download(
         "job_id": job_id,
         "model_id": model_id,
         "revision": revision,
+        "allow_patterns": list(allow_patterns or []),
+        "ignore_patterns": list(ignore_patterns or []),
         "state": "starting",
         "pid": None,
         "cache_dir": str(cache_dir),
