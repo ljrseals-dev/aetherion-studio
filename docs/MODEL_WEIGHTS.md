@@ -17,9 +17,24 @@ mingforge models fetch flux3-klein --include "model.safetensors" --include "conf
 mingforge models fetch ming-design --revision <commit-or-tag>
 mingforge models fetch ming-design --cache-dir /models/aetherion
 mingforge models fetch ming-design --local-files-only
+
+# Managed transfer with pause/resume/stop/cancel controls
+mingforge models download ming-design
+mingforge models jobs
+mingforge models status <job-id>
+mingforge models pause <job-id>
+mingforge models resume <job-id>
+mingforge models stop <job-id>
+mingforge models cancel <job-id>
 ```
 
 The downloader resolves the current Hub revision to a commit SHA before snapshot download and reports that revision. HF_TOKEN is read from the environment for gated/private repositories; tokens are never accepted as command-line arguments or written to the catalog. Downloads use the Hugging Face Hub cache and are not copied into the repository. Only IDs already present in models/registry.json can be fetched.
+
+## Managed downloads: pause, resume, stop and cancel
+
+Use `models download` to start a background transfer and receive a job ID. Pause/resume suspend and continue the worker on Linux/macOS. Stop terminates the transfer but retains its isolated Hugging Face cache; `resume` after stop starts a new worker against that cache. Cancel terminates the transfer and removes only that job's cache after the worker exits. Other job caches are not deleted.
+
+The job record contains lifecycle state, PID, model ID, resolved revision after completion, snapshot path and log path. Hugging Face's snapshot downloader does not expose a stable byte-level progress callback through this wrapper, so status is lifecycle-based rather than a fabricated percentage. Managed controls require POSIX process signals; Windows can still use synchronous `models fetch`.
 
 ## Search for newly updated weights
 
