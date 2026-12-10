@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import os
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from typing import Any
@@ -72,6 +73,26 @@ class LlamaConfig:
     temperature: float = 0.25
     top_p: float = 0.9
     require_loopback: bool = True
+
+    @classmethod
+    def from_file(cls, path: str | Path) -> "LlamaConfig":
+        raw = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+        allowed = set(cls.__dataclass_fields__)
+        values = {key: value for key, value in raw.items() if key in allowed}
+        env_values = {
+            "base_url": os.environ.get("MINGFORGE_LLAMA_BASE_URL"),
+            "model": os.environ.get("MINGFORGE_LLAMA_MODEL"),
+            "api_key_env": os.environ.get("MINGFORGE_LLAMA_API_KEY_ENV"),
+            "timeout_seconds": int(os.environ["MINGFORGE_LLAMA_TIMEOUT"]) if "MINGFORGE_LLAMA_TIMEOUT" in os.environ else None,
+            "max_tokens": int(os.environ["MINGFORGE_LLAMA_MAX_TOKENS"]) if "MINGFORGE_LLAMA_MAX_TOKENS" in os.environ else None,
+            "temperature": float(os.environ["MINGFORGE_LLAMA_TEMPERATURE"]) if "MINGFORGE_LLAMA_TEMPERATURE" in os.environ else None,
+            "top_p": float(os.environ["MINGFORGE_LLAMA_TOP_P"]) if "MINGFORGE_LLAMA_TOP_P" in os.environ else None,
+            "require_loopback": os.environ.get("MINGFORGE_LLAMA_ALLOW_REMOTE", "0") != "1",
+        }
+        values.update({key: value for key, value in env_values.items() if value is not None})
+        config = cls(**values)
+        config.validate()
+        return config
 
     @classmethod
     def from_env(cls) -> "LlamaConfig":
