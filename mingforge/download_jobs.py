@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from .model_catalog import DEFAULT_CACHE
+
+JOBS_DIR = DEFAULT_CACHE / "jobs"
+
+
+def _job_paths(job_id: str, jobs_dir: Path = JOBS_DIR) -> tuple[Path, Path]:
+    if not job_id or any(c not in "0123456789abcdef-" for c in job_id.lower()):
+        raise ValueError("Invalid download job ID")
+    root = jobs_dir / job_id
+    return root, root / "job.json"
+
+
+def _write_job(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def _read_job(job_id: str, jobs_dir: Path = JOBS_DIR) -> tuple[Path, dict[str, Any]]:
+    root, metadata = _job_paths(job_id, jobs_dir)
+    if not metadata.is_file():
+        raise FileNotFoundError(f"Unknown download job: {job_id}")
+    return root, json.loads(metadata.read_text(encoding="utf-8"))
+
+
+def start_download(model_id: str, *, revision: str | None = None,
+                   jobs_dir: Path = JOBS_DIR) -> dict[str, Any]:
+    if os.name == "nt" or not all(hasattr(signal, name) for name in ("SIGSTOP", "SIGCONT")):
+        raise RuntimeError("Controllable background downloads currently require POSIX signals (Linux/macOS)")
+    job_id = uuid.uuid4().hex
+    root, metadata = _job_paths(job_id, jobs_dir)
+    cache_dir = root / "hub-cache"
+    log_path = root / "download.log"
+    record = {
+        "job_id": job_id, "model_id": model_id, "revision": revision,
+        "state": "starting", "pid": None, "cache_dir": str(cache_dir),
+        "log_path": str(log_path), "created_at": time.time(),
+        "resolved_revision": None, "snapshot_path": None, "error": None,
+    }
+    _write_job(metadata, record)
+    command = [sys.executable, "-m", "mingforge.download_worker",
+               "--job-file", str(metadata), "--model-id", model_id,
+               "--cache-dir", str(cache_dir)]
+    if revision:
+        command.extend(["--revision", revision])
+    try:
+        with log_path.open("ab") as log:
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
+                                       stdout=log, stderr=subprocess.STDOUT,
+                                       start_new_session=True, close_fds=True)
+    except Exception:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
+    record["pid"] = process.pid
+    record["state"] = "running"
+    _write_job(metadata, record)
+    return record
+
+
+def get_download_job(job_id: str, *, jobs_dir: Path = JOBS_DIR) -> dict[str, Any]:
+    _, record = _read_job(job_id, jobs_dir)
+    pid = record.get("pid")
+    if record.get("state") in {"starting", "running", "paused"} and pid:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            record["state"] = "finished-unknown"
+    return record
+
+
+def list_download_jobs(*, jobs_dir: Path = JOBS_DIR) -> list[dict[str, Any]]:
+    if not jobs_dir.exists():
+        return []
+    jobs = []
+    for metadata in sorted(jobs_dir.glob("*/job.json")):
+        try:
+            jobs.append(get_download_job(metadata.parent.name, jobs_dir=jobs_dir))
+        except (OSError, ValueError, json.JSONDecodeError):
+            continue
+    return jobs
+
+
+def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> dict[str, Any]:
+    if os.name == "nt" or not all(hasattr(signal, name) for name in ("SIGSTOP", "SIGCONT")):
+        raise RuntimeError("Controllable background downloads currently require POSIX signals (Linux/macOS)")
+    root, record = _read_job(job_id, jobs_dir)
+    pid = record.get("pid")
+    if not isinstance(pid, int):
+        raise RuntimeError("Download job has no active process")
+    states = {
+        "pause": ("running", signal.SIGSTOP, "paused"),
+        "resume": ("paused", signal.SIGCONT, "running"),
+        "stop": (("running", "paused", "starting"), signal.SIGTERM, "stopped"),
+        "cancel": (("running", "paused", "starting"), signal.SIGTERM, "cancelled"),
+    }
+    if action not in states:
+        raise ValueError(f"Unsupported download action: {action}")
+    allowed, sig, new_state = states[action]
+    allowed_states = (allowed,) if isinstance(allowed, str) else allowed
+    if record.get("state") not in allowed_states:
+        raise RuntimeError(f"Cannot {action} a job in state {record.get('state')!r}")
+    try:
+        os.kill(pid, sig)
+    except ProcessLookupError:
+        record["state"] = "finished-unknown"
+        _write_job(root / "job.json", record)
+        raise RuntimeError("Download process is no longer running")
+    record["state"] = new_state
+    _write_job(root / "job.json", record)
+    if action == "cancel":
+        # Never delete files while the worker may still be writing to them.
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                shutil.rmtree(record["cache_dir"], ignore_errors=True)
+                break
+            time.sleep(0.1)
+    return record
