@@ -22,6 +22,8 @@ def main() -> None:
     parser.add_argument("--model-id", required=True)
     parser.add_argument("--cache-dir", required=True)
     parser.add_argument("--revision")
+    parser.add_argument("--include", action="append", dest="allow_patterns", default=[])
+    parser.add_argument("--exclude", action="append", dest="ignore_patterns", default=[])
     args = parser.parse_args()
     job_file = Path(args.job_file)
 
@@ -41,6 +43,8 @@ def main() -> None:
             args.model_id,
             revision=args.revision,
             cache_dir=args.cache_dir,
+            allow_patterns=args.allow_patterns or None,
+            ignore_patterns=args.ignore_patterns or None,
         )
         record = json.loads(job_file.read_text(encoding="utf-8"))
         # Do not overwrite a stop/cancel request that raced with completion.
