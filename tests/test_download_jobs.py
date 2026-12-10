@@ -1,4 +1,3 @@
-import json
 import signal
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,15 +35,20 @@ def test_start_download_accepts_only_registered_models(tmp_path, monkeypatch):
 
 def test_start_download_records_job_and_uses_worker_module(tmp_path, monkeypatch):
     monkeypatch.setattr(jobs, "load_registry", lambda: {"ming-design": {}})
-    monkeypatch.setattr(
-        jobs.subprocess, "Popen",
-        lambda command, **kwargs: SimpleNamespace(pid=4321),
-    )
+    captured = {}
+
+    def fake_popen(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(pid=4321)
+
+    monkeypatch.setattr(jobs.subprocess, "Popen", fake_popen)
     record = jobs.start_download("ming-design", revision="abc123", jobs_dir=tmp_path)
     assert record["state"] == "running"
     assert record["pid"] == 4321
     assert record["revision"] == "abc123"
-    assert "mingforge.download_worker" in record["log_path"] or Path(record["log_path"]).exists()
+    assert "mingforge.download_worker" in captured["command"]
+    assert "--revision" in captured["command"]
+    assert Path(record["log_path"]).is_file()
 
 
 @pytest.mark.parametrize(
