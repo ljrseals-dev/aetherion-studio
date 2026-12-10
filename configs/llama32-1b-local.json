@@ -1,0 +1,20 @@
+{
+  "provider": "llama.cpp-openai-compatible",
+  "base_url": "http://127.0.0.1:8080/v1",
+  "model": "llama-3.2-1b-instruct",
+  "model_format": "GGUF",
+  "context_length": 8192,
+  "temperature": 0.25,
+  "top_p": 0.9,
+  "max_tokens": 1800,
+  "timeout_seconds": 120,
+  "require_loopback": true,
+  "api_key_env": "MINGFORGE_LLAMA_API_KEY",
+  "notes": [
+    "The server must already be running locally with a trained, instruction-tuned model.",
+    "This config does not download weights or start a server.",
+    "The uploaded llama32-1b-arch project is a PyTorch architecture scaffold, not a pretrained checkpoint.",
+    "For the architecture scaffold, see configs/llama32_1b.json in that project; do not treat random initialization as a usable assistant model.",
+    "The GGUF model must have a tokenizer and chat template compatible with the selected Llama 3.2 Instruct checkpoint."
+  ]
+}

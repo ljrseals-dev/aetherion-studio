@@ -7,9 +7,14 @@ from .renderer import render
 from .optimizer import search
 from .ming_adapter import MingCLI, TEXT_MODEL, LAYER_MODEL
 from .layer_package import package_layer_outputs
+from .llama_wrapper import LlamaDesignClient, LlamaConfig
+from .studio import init_project, save_brief, save_plan
+from .presets import PRESETS, get_preset
+from .image_ops import refine_mask, apply_mask
+from .export import export_openraster
 
 def main():
-    p=argparse.ArgumentParser(prog="mingforge",description="Ming image design, layer decomposition and evaluation tools")
+    p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
     sub=p.add_subparsers(dest="cmd",required=True)
     g=sub.add_parser("demo",help="Run the deterministic procedural demonstration; no neural model is loaded")
     g.add_argument("--prompt",default="A luminous robot in a misty futuristic city"); g.add_argument("--out",default="artifacts/demo.png")
@@ -27,6 +32,19 @@ def main():
     md.add_argument("--resolution",type=int,choices=(512,1024),default=512); md.add_argument("--steps",type=int,default=12); md.add_argument("--cfg",type=float,default=2.0)
     md.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
     md.add_argument("--revision"); md.add_argument("--offline",action="store_true"); md.add_argument("--out",default="artifacts/ming-layers")
+    si=sub.add_parser("studio-init",help="Create a structured visual-design project workspace")
+    si.add_argument("--project",required=True); si.add_argument("--title",required=True)
+    sp=sub.add_parser("studio-plan",help="Ask the configured local Llama model for a structured visual production plan")
+    sp.add_argument("--project",required=True); sp.add_argument("--brief",required=True)
+    sp.add_argument("--aspect-ratio",default="16:9"); sp.add_argument("--output-target",default="high-quality visual design"); sp.add_argument("--llama-config",default="configs/llama32-1b-local.json")
+    sub.add_parser("presets",help="List built-in commercial, architecture, fashion, sports, documentary and game-art direction presets")
+    mr=sub.add_parser("mask-refine",help="Create a derived mask with optional threshold, feather and inversion")
+    mr.add_argument("--input",required=True); mr.add_argument("--out",required=True); mr.add_argument("--threshold",type=int); mr.add_argument("--feather",type=float,default=0.0); mr.add_argument("--invert",action="store_true")
+    ma=sub.add_parser("mask-apply",help="Apply a same-size grayscale mask to an image alpha channel")
+    ma.add_argument("--input",required=True); ma.add_argument("--mask",required=True); ma.add_argument("--out",required=True)
+    eo=sub.add_parser("export-ora",help="Package editable RGBA layers into an OpenRaster project")
+    eo.add_argument("--layer",action="append",required=True,help="Layer in bottom-to-top order as NAME=PATH")
+    eo.add_argument("--out",required=True)
     a=p.parse_args()
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
@@ -50,4 +68,25 @@ def main():
         manifest=package_layer_outputs(result.files,Path(a.out)/"packaged")
         print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,
                           "manifest":manifest,"command":result.command},indent=2))
+    elif a.cmd=="presets":
+        print(json.dumps({name:get_preset(name) for name in sorted(PRESETS)},indent=2))
+    elif a.cmd=="mask-refine":
+        print(json.dumps(refine_mask(a.input,a.out,threshold=a.threshold,feather_radius=a.feather,invert=a.invert),indent=2))
+    elif a.cmd=="mask-apply":
+        print(json.dumps({"output":str(apply_mask(a.input,a.mask,a.out)),"source_preserved":True},indent=2))
+    elif a.cmd=="export-ora":
+        layers=[]
+        for value in a.layer:
+            if "=" not in value: raise ValueError("--layer must be NAME=PATH")
+            name,path=value.split("=",1); layers.append({"name":name,"path":path})
+        print(json.dumps({"output":str(export_openraster(layers,a.out)),"layers":len(layers)},indent=2))
+    elif a.cmd=="studio-init":
+        manifest=init_project(a.project,a.title)
+        print(json.dumps({"project":str(Path(a.project).resolve()),"manifest":manifest},indent=2))
+    elif a.cmd=="studio-plan":
+        brief_path=save_brief(a.project,a.brief)
+        plan=LlamaDesignClient(LlamaConfig.from_file(a.llama_config)).plan(a.brief,aspect_ratio=a.aspect_ratio,output_target=a.output_target)
+        plan_path=save_plan(a.project,plan,brief_path)
+        print(json.dumps({"plan":str(plan_path),"status":"planned-not-rendered",
+                          "project":str(Path(a.project).resolve())},indent=2))
 if __name__=="__main__": main()
