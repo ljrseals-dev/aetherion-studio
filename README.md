@@ -246,3 +246,27 @@ MingForge-Design-Lab/
 ## License
 
 MIT for MingForge and the preserved upstream project, subject to the original notices in `vendor/posttrain-agent-kit/`. Ming model weights and third-party dependencies retain their own licenses and terms. No model weights are included in this repository.
+
+
+## Visual design production studio
+
+MingForge also includes a local-first studio project workspace and a structured Llama design-planning wrapper. This expands the workflow beyond raw inference while keeping planning distinct from image generation.
+
+### Start a project and ask local Llama for a production plan
+
+Run a trained instruction-tuned Llama model through a local llama.cpp server (GGUF):
+
+```bash
+llama-server -m /models/llama-3.2-1b-instruct.Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 8192
+
+mingforge studio-init --project projects/skyline-campaign --title "Skyline Campaign"
+mingforge studio-plan --project projects/skyline-campaign \
+  --brief "Premium architectural campaign for a timber pavilion at blue hour" \
+  --aspect-ratio 16:9
+```
+
+The Llama wrapper defaults to `http://127.0.0.1:8080/v1`, blocks remote endpoints by default, requests structured JSON, and records SHA-256 hashes of the brief and plan. Configuration reference: [configs/llama32-1b-local.json](configs/llama32-1b-local.json). Full instructions: [docs/VISUAL_STUDIO.md](docs/VISUAL_STUDIO.md).
+
+**Important:** the supplied `llama32-1b-arch` ZIP is a PyTorch architecture scaffold and encrypted-weight format, not a pretrained checkpoint. Its architecture configuration is not enough to run a useful assistant. MingForge's wrapper expects a trained, instruction-tuned model served through the local OpenAI-compatible API. It does not silently decrypt or execute the supplied archive.
+
+The studio plan is not an image render. Use `mingforge generate` for actual Ming-Image inference and `mingforge decompose` for actual Design-Layer inference. Rendering, layer editing, mask refinement, export and benchmarking remain separately verifiable production stages.
