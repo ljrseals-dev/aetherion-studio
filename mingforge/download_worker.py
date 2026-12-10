@@ -9,6 +9,12 @@ from pathlib import Path
 from .model_catalog import fetch_model
 
 
+def _write_record(path: Path, record: dict) -> None:
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--job-file", required=True)
@@ -31,9 +37,9 @@ def main() -> None:
                       snapshot_path=result["snapshot_path"])
     except BaseException as exc:
         record.update(state="failed", error=f"{type(exc).__name__}: {exc}")
-        job_file.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        _write_record(job_file, record)
         raise
-    job_file.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    _write_record(job_file, record)
 
 
 if __name__ == "__main__":
