@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .model_catalog import DEFAULT_CACHE
+from .model_catalog import DEFAULT_CACHE, load_registry
 
 JOBS_DIR = DEFAULT_CACHE / "jobs"
 
@@ -41,6 +41,8 @@ def start_download(model_id: str, *, revision: str | None = None,
                    jobs_dir: Path = JOBS_DIR) -> dict[str, Any]:
     if os.name == "nt" or not all(hasattr(signal, name) for name in ("SIGSTOP", "SIGCONT")):
         raise RuntimeError("Controllable background downloads currently require POSIX signals (Linux/macOS)")
+    if model_id not in load_registry():
+        raise ValueError('Unknown model id; run mingforge models list')
     job_id = uuid.uuid4().hex
     root, metadata = _job_paths(job_id, jobs_dir)
     cache_dir = root / "hub-cache"
@@ -111,6 +113,16 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
         raise ValueError(f"Unsupported download action: {action}")
     allowed, sig, new_state = states[action]
     allowed_states = (allowed,) if isinstance(allowed, str) else allowed
+    if action == "resume" and record.get("state") == "stopped":
+        command = [sys.executable, "-m", "mingforge.download_worker", "--job-file", str(root / "job.json"), "--model-id", record["model_id"], "--cache-dir", record["cache_dir"]]
+        if record.get("revision"):
+            command.extend(["--revision", record["revision"]])
+        with Path(record["log_path"]).open("ab") as log:
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+        record["pid"] = process.pid
+        record["state"] = "running"
+        _write_job(root / "job.json", record)
+        return record
     if record.get("state") not in allowed_states:
         raise RuntimeError(f"Cannot {action} a job in state {record.get('state')!r}")
     try:
