@@ -8,7 +8,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![Ming](https://img.shields.io/badge/Ming--Image-0.2%20integration-5B8DEF)
-![Tests](https://img.shields.io/badge/tests-7%20passing-success)
+![CI](https://github.com/ljrseals-dev/aetherion-studio/actions/workflows/tests.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 <img src="docs/images/pipeline_overview.png" alt="Aetherion Studio design workbench overview" width="100%">
@@ -270,7 +270,7 @@ The Llama wrapper defaults to `http://127.0.0.1:8080/v1`, blocks remote endpoint
 
 **Important:** the supplied `llama32-1b-arch` ZIP is a PyTorch architecture scaffold and encrypted-weight format, not a pretrained checkpoint. Its architecture configuration is not enough to run a useful assistant. Aetherion's wrapper expects a trained, instruction-tuned model served through the local OpenAI-compatible API. It does not silently decrypt or execute the supplied archive.
 
-The studio plan is not an image render. Use `mingforge generate` for actual Ming-Image inference and `mingforge decompose` for actual Design-Layer inference. Rendering, layer editing, mask refinement, export and benchmarking remain separately verifiable production stages.
+The studio plan is not an image render. Use `aetherion generate` for actual Ming-Image inference and `mingforge decompose` for actual Design-Layer inference. Rendering, layer editing, mask refinement, export and benchmarking remain separately verifiable production stages.
 
 
 ## Package identity and compatibility
