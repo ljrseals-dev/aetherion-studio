@@ -84,3 +84,25 @@ The interfaces are intentionally staged for subsequent work:
 5. video/game-engine adapters with explicit capability declarations.
 
 Each adapter must preserve source assets, record model/version/seed/settings, and distinguish real model output from procedural previews.
+
+
+## Built-in creative presets and mask utilities
+
+List the included starting points:
+
+```bash
+mingforge presets
+```
+
+Preset families include commercial, architecture, fashion, product, cinematic, game environments, sports action, documentary, editorial, infographic, character and automotive.
+
+Create a derived mask without overwriting the source, optionally thresholding, feathering and inverting:
+
+```bash
+mingforge mask-refine --input source-mask.png --out project/masks/subject-soft.png \
+  --threshold 12 --feather 1.5
+mingforge mask-apply --input subject.png --mask project/masks/subject-soft.png \
+  --out project/layers/subject-alpha.png
+```
+
+Mask application requires matching image/mask dimensions. The source image and original mask are preserved. These are deterministic image operations, not AI segmentation; segmentation model adapters remain a separate future integration.
