@@ -44,6 +44,10 @@ def _spawn_worker(root: Path, record: dict[str, Any]) -> dict[str, Any]:
                "--cache-dir", record["cache_dir"]]
     if record.get("revision"):
         command.extend(["--revision", record["revision"]])
+    for pattern in record.get("allow_patterns", []):
+        command.extend(["--include", pattern])
+    for pattern in record.get("ignore_patterns", []):
+        command.extend(["--exclude", pattern])
     with Path(record["log_path"]).open("ab") as log:
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
                                    stdout=log, stderr=subprocess.STDOUT,
@@ -55,6 +59,8 @@ def _spawn_worker(root: Path, record: dict[str, Any]) -> dict[str, Any]:
 
 
 def start_download(model_id: str, *, revision: str | None = None,
+                   allow_patterns: list[str] | None = None,
+                   ignore_patterns: list[str] | None = None,
                    jobs_dir: Path = JOBS_DIR) -> dict[str, Any]:
     if os.name == "nt" or not all(hasattr(signal, name) for name in ("SIGSTOP", "SIGCONT")):
         raise RuntimeError("Controllable background downloads currently require POSIX signals (Linux/macOS)")
@@ -66,6 +72,8 @@ def start_download(model_id: str, *, revision: str | None = None,
     log_path = root / "download.log"
     record = {
         "job_id": job_id, "model_id": model_id, "revision": revision,
+        "allow_patterns": list(allow_patterns or []),
+        "ignore_patterns": list(ignore_patterns or []),
         "state": "starting", "pid": None, "cache_dir": str(cache_dir),
         "log_path": str(log_path), "created_at": time.time(),
         "resolved_revision": None, "snapshot_path": None, "error": None,
