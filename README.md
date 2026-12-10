@@ -289,4 +289,4 @@ mingforge models search
 mingforge models search --days 7 --limit 30
 ```
 
-Fetch accepts an explicit revision, cache directory, include/exclude file patterns, local-cache-only mode and force-download mode. The downloader only fetches catalog-approved IDs and keeps checkpoints outside Git. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md) for model IDs, licenses, fetch options and provenance policy. Existing `mingforge generate` and `mingforge decompose` commands and the original Ming-Image integration remain available.
+Fetch accepts an explicit revision, cache directory, include/exclude file patterns, local-cache-only mode and force-download mode. Managed transfers use `mingforge models download <id>` followed by `models pause`, `resume`, `stop` or `cancel` with the returned job ID. Stop retains cache for a later resume; cancel removes only that job cache. Managed controls require Linux/macOS POSIX signals; synchronous fetch remains available on Windows. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md). Existing `mingforge generate` and `mingforge decompose` commands and the original Ming-Image integration remain available.
