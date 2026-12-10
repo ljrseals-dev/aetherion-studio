@@ -118,6 +118,14 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
     # Stop preserves the isolated cache; resume after stop starts a new worker
     # against that same cache so already-completed blobs can be reused.
     if action == "resume" and record.get("state") == "stopped":
+        previous_pid = record.get("pid")
+        if isinstance(previous_pid, int):
+            try:
+                os.kill(previous_pid, 0)
+            except ProcessLookupError:
+                pass
+            else:
+                raise RuntimeError("Previous download worker is still exiting; retry resume shortly")
         return _spawn_worker(root, record)
 
     pid = record.get("pid")
@@ -137,13 +145,14 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
         raise RuntimeError("Download process is no longer running")
     record["state"] = new_state
     _write_job(root / "job.json", record)
-    if action == "cancel":
-        # Never delete files while the worker may still be writing to them.
+    if action in {"stop", "cancel"}:
+        # Wait briefly so a subsequent resume cannot overlap the old worker.
         for _ in range(50):
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:
-                shutil.rmtree(record["cache_dir"], ignore_errors=True)
+                if action == "cancel":
+                    shutil.rmtree(record["cache_dir"], ignore_errors=True)
                 break
             time.sleep(0.1)
     return record
