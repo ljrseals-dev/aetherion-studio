@@ -43,3 +43,15 @@ def test_hardware_tier_boundaries():
 def test_unknown_model_rejected():
     with pytest.raises(ValueError, match="Unknown capability model"):
         validate_selection("not-real", "txt2img", "Diffusers", "BF16")
+
+
+def test_flux_kontext_requires_license_acknowledgment():
+    result = validate_selection("flux-kontext-dev", "img2img", "Diffusers", "FP8")
+    assert result["license_acknowledgment_required"] is True
+    assert any("license acknowledgment" in item for item in result["violations"])
+
+
+def test_flux_fill_is_a_distinct_inpainting_model():
+    result = validate_selection("flux-fill-dev", "inpaint", "ComfyUI", "BF16")
+    assert result["valid_candidate"] is False
+    assert result["license_acknowledgment_required"] is True
