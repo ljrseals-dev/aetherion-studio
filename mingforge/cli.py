@@ -89,7 +89,8 @@ def main():
         runner=MingCLI(a.ming_repo)
         result=runner.decompose(a.input_image,a.out,prompt=a.prompt,num_layers=a.num_layers,
                                 model=a.model,resolution=a.resolution,steps=a.steps,cfg=a.cfg,
-                                attention=a.attention,offline=a.offline,revision=a.revision)
+                                attention=a.attention,offline=a.offline,revision=a.revision,
+                                device=a.device,device_map=a.device_map,num_gpus=a.num_gpus,dtype=a.dtype)
         manifest=package_layer_outputs(result.files,Path(a.out)/"packaged")
         print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,
                           "manifest":manifest,"command":result.command},indent=2))
