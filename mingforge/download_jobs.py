@@ -37,53 +37,39 @@ def _read_job(job_id: str, jobs_dir: Path = JOBS_DIR) -> tuple[Path, dict[str, A
     return root, json.loads(metadata.read_text(encoding="utf-8"))
 
 
-def _spawn_worker(root: Path, record: dict[str, Any]) -> dict[str, Any]:
-    command = [sys.executable, "-m", "mingforge.download_worker",
-               "--job-file", str(root / "job.json"),
-               "--model-id", record["model_id"],
-               "--cache-dir", record["cache_dir"]]
-    if record.get("revision"):
-        command.extend(["--revision", record["revision"]])
-    for pattern in record.get("allow_patterns", []):
-        command.extend(["--include", pattern])
-    for pattern in record.get("ignore_patterns", []):
-        command.extend(["--exclude", pattern])
-    with Path(record["log_path"]).open("ab") as log:
-        process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
-                                   stdout=log, stderr=subprocess.STDOUT,
-                                   start_new_session=True, close_fds=True)
-    record["pid"] = process.pid
-    record["state"] = "running"
-    _write_job(root / "job.json", record)
-    return record
-
-
 def start_download(model_id: str, *, revision: str | None = None,
-                   allow_patterns: list[str] | None = None,
-                   ignore_patterns: list[str] | None = None,
                    jobs_dir: Path = JOBS_DIR) -> dict[str, Any]:
     if os.name == "nt" or not all(hasattr(signal, name) for name in ("SIGSTOP", "SIGCONT")):
         raise RuntimeError("Controllable background downloads currently require POSIX signals (Linux/macOS)")
     if model_id not in load_registry():
-        raise ValueError(f"Unknown model id {model_id!r}; run 'mingforge models list'")
+        raise ValueError('Unknown model id; run mingforge models list')
     job_id = uuid.uuid4().hex
     root, metadata = _job_paths(job_id, jobs_dir)
     cache_dir = root / "hub-cache"
     log_path = root / "download.log"
     record = {
         "job_id": job_id, "model_id": model_id, "revision": revision,
-        "allow_patterns": list(allow_patterns or []),
-        "ignore_patterns": list(ignore_patterns or []),
         "state": "starting", "pid": None, "cache_dir": str(cache_dir),
         "log_path": str(log_path), "created_at": time.time(),
         "resolved_revision": None, "snapshot_path": None, "error": None,
     }
     _write_job(metadata, record)
+    command = [sys.executable, "-m", "mingforge.download_worker",
+               "--job-file", str(metadata), "--model-id", model_id,
+               "--cache-dir", str(cache_dir)]
+    if revision:
+        command.extend(["--revision", revision])
     try:
-        _spawn_worker(root, record)
+        with log_path.open("ab") as log:
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
+                                       stdout=log, stderr=subprocess.STDOUT,
+                                       start_new_session=True, close_fds=True)
     except Exception:
         shutil.rmtree(root, ignore_errors=True)
         raise
+    record["pid"] = process.pid
+    record["state"] = "running"
+    _write_job(metadata, record)
     return record
 
 
@@ -114,6 +100,9 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
     if os.name == "nt" or not all(hasattr(signal, name) for name in ("SIGSTOP", "SIGCONT")):
         raise RuntimeError("Controllable background downloads currently require POSIX signals (Linux/macOS)")
     root, record = _read_job(job_id, jobs_dir)
+    pid = record.get("pid")
+    if not isinstance(pid, int):
+        raise RuntimeError("Download job has no active process")
     states = {
         "pause": ("running", signal.SIGSTOP, "paused"),
         "resume": ("paused", signal.SIGCONT, "running"),
@@ -122,25 +111,18 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
     }
     if action not in states:
         raise ValueError(f"Unsupported download action: {action}")
-
-    # Stop preserves the isolated cache; resume after stop starts a new worker
-    # against that same cache so already-completed blobs can be reused.
-    if action == "resume" and record.get("state") == "stopped":
-        previous_pid = record.get("pid")
-        if isinstance(previous_pid, int):
-            try:
-                os.kill(previous_pid, 0)
-            except ProcessLookupError:
-                pass
-            else:
-                raise RuntimeError("Previous download worker is still exiting; retry resume shortly")
-        return _spawn_worker(root, record)
-
-    pid = record.get("pid")
-    if not isinstance(pid, int):
-        raise RuntimeError("Download job has no active process")
     allowed, sig, new_state = states[action]
     allowed_states = (allowed,) if isinstance(allowed, str) else allowed
+    if action == "resume" and record.get("state") == "stopped":
+        command = [sys.executable, "-m", "mingforge.download_worker", "--job-file", str(root / "job.json"), "--model-id", record["model_id"], "--cache-dir", record["cache_dir"]]
+        if record.get("revision"):
+            command.extend(["--revision", record["revision"]])
+        with Path(record["log_path"]).open("ab") as log:
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+        record["pid"] = process.pid
+        record["state"] = "running"
+        _write_job(root / "job.json", record)
+        return record
     if record.get("state") not in allowed_states:
         raise RuntimeError(f"Cannot {action} a job in state {record.get('state')!r}")
     try:
@@ -153,14 +135,13 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
         raise RuntimeError("Download process is no longer running")
     record["state"] = new_state
     _write_job(root / "job.json", record)
-    if action in {"stop", "cancel"}:
-        # Wait briefly so a subsequent resume cannot overlap the old worker.
+    if action == "cancel":
+        # Never delete files while the worker may still be writing to them.
         for _ in range(50):
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:
-                if action == "cancel":
-                    shutil.rmtree(record["cache_dir"], ignore_errors=True)
+                shutil.rmtree(record["cache_dir"], ignore_errors=True)
                 break
             time.sleep(0.1)
     return record

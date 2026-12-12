@@ -21,7 +21,6 @@ mingforge models fetch ming-design --local-files-only
 # Managed transfer with pause/resume/stop/cancel controls
 mingforge models download ming-design
 mingforge models jobs
-mingforge models status <job-id>
 mingforge models pause <job-id>
 mingforge models resume <job-id>
 mingforge models stop <job-id>
@@ -32,9 +31,21 @@ The downloader resolves the current Hub revision to a commit SHA before snapshot
 
 ## Managed downloads: pause, resume, stop and cancel
 
-Use `models download` to start a background transfer and receive a job ID. Pause/resume suspend and continue the worker on Linux/macOS. Stop terminates the transfer but retains its isolated Hugging Face cache; `resume` after stop starts a new worker against that cache. Cancel terminates the transfer and removes only that job's cache after the worker exits. Other job caches are not deleted.
+Use `models download` to start a background transfer and receive a job ID:
 
-The job record contains lifecycle state, PID, model ID, resolved revision after completion, snapshot path and log path. Hugging Face's snapshot downloader does not expose a stable byte-level progress callback through this wrapper, so status is lifecycle-based rather than a fabricated percentage. Managed controls require POSIX process signals; Windows can still use synchronous `models fetch`.
+```bash
+mingforge models download ming-design
+mingforge models jobs
+mingforge models status <job-id>
+mingforge models pause <job-id>
+mingforge models resume <job-id>
+mingforge models stop <job-id>
+mingforge models cancel <job-id>
+```
+
+Pause and resume suspend/continue the worker process on Linux/macOS. Stop terminates the current transfer but retains its job-specific Hugging Face cache so a later fetch can reuse completed cache objects. Cancel terminates the transfer and removes that job's isolated cache after the worker exits. Cancel does not delete other jobs' caches or files in a user-supplied shared cache. The managed controls currently require POSIX process signals; Windows users can still use the synchronous `models fetch` command.
+
+The job status records lifecycle state, PID, model ID, resolved revision after completion, snapshot path and log path. Hugging Face's snapshot downloader does not expose a stable byte-level progress callback through this wrapper, so the current status is lifecycle-based rather than a fabricated percentage. Logs are written to the per-job `download.log`.
 
 ## Search for newly updated weights
 
@@ -69,45 +80,3 @@ Ming's original model IDs, upstream links and inference path remain unchanged. T
 - Prefer safetensors and documented inference code. Do not execute repository-provided Python model code as part of fetching.
 - Review each model's license independently. Open weights does not mean unrestricted commercial use.
 - For reproducible releases, record the resolved revision, catalog entry, license, cache path and any local SHA-256 audit in the experiment record.
-
-## Managed downloads: pause, resume, stop and cancel
-
-Start a managed job to receive a job ID:
-
-```bash
-mingforge models download ming-design --include "*.safetensors" --include "config.json" --exclude "*.bin"
-mingforge models jobs
-mingforge models status <job-id>
-mingforge models pause <job-id>
-mingforge models resume <job-id>
-mingforge models stop <job-id>
-mingforge models cancel <job-id>
-```
-
-- **Pause** suspends the worker process; **resume** continues it.
-- **Stop** terminates the current transfer but retains the job-specific cache. Resume restarts the worker and can reuse completed Hub cache objects.
-- **Cancel** terminates the transfer and removes only that job's isolated cache after the worker exits. It does not delete other jobs' caches or files in a user-supplied shared cache.
-- Controls require POSIX process signals (Linux/macOS). On Windows, use synchronous `models fetch`.
-- Status is lifecycle-based. Hugging Face's snapshot downloader does not expose a stable byte-progress callback through this wrapper, so the CLI does not invent a percentage.
-- Each job records its model ID, requested/resolved revision, include/exclude filters, process ID, state, snapshot path and log path.
-- Managed downloads accept repeatable `--include` and `--exclude` file patterns, like synchronous fetch.
-
-## Search for newly updated weights
-
-```bash
-mingforge models search
-mingforge models search --days 7 --limit 30
-mingforge models search --query "image editing" --days 14
-```
-
-This queries Hugging Face Hub for recently modified models tagged for image generation, editing, segmentation or depth estimation. Search never downloads or executes a discovered model. Review the model card, source organization, license, file formats, model code, safety history and hardware requirements before adding an entry to the curated registry.
-
-## Catalog and provenance
-
-- Model files are never committed to Git.
-- Fetch accepts only curated catalog IDs, not arbitrary repository IDs.
-- Online fetch resolves and reports an immutable Hub commit revision before downloading.
-- Prefer safetensors and documented inference code. Fetch does not execute repository-provided Python model code.
-- Review each model's license independently; open weights do not imply unrestricted commercial use.
-- Record the resolved revision, catalog entry, license and local SHA-256 audit in experiment provenance.
-- Ming-Image's original model IDs, inference adapter and layer-decomposition workflow remain unchanged.
