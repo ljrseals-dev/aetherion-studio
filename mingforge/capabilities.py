@@ -119,7 +119,7 @@ def assess_hardware(vram_gb: float | None) -> dict[str, Any]:
             "models": candidates}
 
 
-def validate_selection(model_id: str, task: str, runtime: str, quantization: str) -> dict[str, Any]:
+def validate_selection(model_id: str, task: str, runtime: str, quantization: str, *, license_acknowledged: bool = False) -> dict[str, Any]:
     if model_id not in CAPABILITY_CATALOG:
         raise ValueError(f"Unknown capability model: {model_id}")
     model = CAPABILITY_CATALOG[model_id]
@@ -130,8 +130,10 @@ def validate_selection(model_id: str, task: str, runtime: str, quantization: str
         violations.append(f"runtime '{runtime}' is not declared for {model_id}")
     if quantization not in model["quantizations"]:
         violations.append(f"quantization '{quantization}' is not declared for {model_id}")
-    if model.get("license_acknowledgment_required"):
+    acknowledgment_required = bool(model.get("license_acknowledgment_required", False))
+    if acknowledgment_required and not license_acknowledged:
         violations.append("license acknowledgment required before enabling this model")
     return {"valid_candidate": not violations, "violations": violations,
             "evidence": model["evidence"], "license": model["license"],
-            "license_acknowledgment_required": bool(model.get("license_acknowledgment_required", False))}
+            "license_acknowledgment_required": acknowledgment_required,
+            "license_acknowledged": bool(license_acknowledged)}
