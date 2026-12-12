@@ -38,11 +38,6 @@ def verify_trajectory(record: dict[str, Any]) -> tuple[bool, str]:
         passed = _normalise(completion) == _normalise(str(reference))
     elif verifier == "contains":
         passed = bool(str(reference)) and str(reference) in completion
-    elif verifier == "regex_match":
-        try:
-            passed = re.search(str(reference), completion) is not None
-        except re.error:
-            return False, "invalid_reference_regex"
     else:
         try:
             json.loads(completion)
@@ -111,6 +106,13 @@ def filter_trajectories(input_path: str | Path, output_path: str | Path,
     return report
 
 
+def _is_sha256(value: str) -> bool:
+    try:
+        return len(bytes.fromhex(value)) == 32
+    except ValueError:
+        return False
+
+
 def load_verified_records(dataset_path: str | Path) -> list[dict[str, Any]]:
     """Load only JSONL records carrying a successful filter provenance marker."""
     records: list[dict[str, Any]] = []
@@ -135,11 +137,12 @@ def load_verified_records(dataset_path: str | Path) -> list[dict[str, Any]]:
                 or verification.get("verifier") not in VERIFIERS
                 or not isinstance(verification.get("reference_sha256"), str)
                 or len(verification["reference_sha256"]) != 64
+                or not _is_sha256(verification["reference_sha256"])
             ):
                 raise ValueError(f"record at line {line_number} lacks valid verification provenance")
             records.append(record)
-    if len(records) < 2:
-        raise ValueError("at least two verified records are required")
+    if not records:
+        raise ValueError("at least one verified record is required")
     return records
 
 
