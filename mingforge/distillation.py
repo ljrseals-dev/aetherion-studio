@@ -58,6 +58,8 @@ def filter_trajectories(input_path: str | Path, output_path: str | Path,
     """Keep only records that pass an explicit built-in verifier."""
     source = Path(input_path)
     destination = Path(output_path)
+    if source.resolve() == destination.resolve():
+        raise ValueError("input and output paths must be different")
     destination.parent.mkdir(parents=True, exist_ok=True)
     accepted: list[dict[str, Any]] = []
     rejected: dict[str, int] = {}
