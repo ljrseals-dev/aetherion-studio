@@ -57,10 +57,13 @@ def filter_trajectories(input_path: str | Path, output_path: str | Path,
     """Keep only records that pass an explicit built-in verifier."""
     source = Path(input_path)
     destination = Path(output_path)
-    if source.resolve() == destination.resolve():
-        raise ValueError("input and output paths must be different")
+    report_file = Path(report_path) if report_path is not None else None
+    paths = [source.resolve(), destination.resolve()]
+    if report_file is not None:
+        paths.append(report_file.resolve())
+    if len(set(paths)) != len(paths):
+        raise ValueError("input, output, and report paths must be different")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    accepted: list[dict[str, Any]] = []
     rejected: dict[str, int] = {}
     total = 0
     with source.open("r", encoding="utf-8") as stream, destination.open("w", encoding="utf-8") as output:
@@ -80,7 +83,13 @@ def filter_trajectories(input_path: str | Path, output_path: str | Path,
             if passed:
                 clean = {key: record[key] for key in ("id", "prompt", "completion")}
                 clean["id"] = str(clean.get("id") or f"line-{line_number}")
-                accepted.append(clean)
+                clean["verification"] = {
+                    "status": "passed",
+                    "verifier": record["verifier"],
+                    "reference_sha256": hashlib.sha256(
+                        str(record.get("reference", "")).encode("utf-8")
+                    ).hexdigest(),
+                }
                 output.write(json.dumps(clean, ensure_ascii=False) + "\n")
             else:
                 rejected[reason] = rejected.get(reason, 0) + 1
@@ -91,16 +100,47 @@ def filter_trajectories(input_path: str | Path, output_path: str | Path,
         "accepted_file": str(destination),
         "accepted_sha256": _sha256(destination),
         "total_records": total,
-        "accepted_records": len(accepted),
-        "rejected_records": total - len(accepted),
+        "accepted_records": total - sum(rejected.values()),
+        "rejected_records": sum(rejected.values()),
         "rejection_reasons": rejected,
         "verifiers": sorted(VERIFIERS),
     }
-    if report_path is not None:
-        report_file = Path(report_path)
+    if report_file is not None:
         report_file.parent.mkdir(parents=True, exist_ok=True)
         report_file.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
+
+
+def load_verified_records(dataset_path: str | Path) -> list[dict[str, Any]]:
+    """Load only JSONL records carrying a successful filter provenance marker."""
+    records: list[dict[str, Any]] = []
+    with Path(dataset_path).open("r", encoding="utf-8") as stream:
+        for line_number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"invalid JSONL at line {line_number}") from exc
+            if not isinstance(record, dict):
+                raise ValueError(f"record at line {line_number} must be an object")
+            verification = record.get("verification")
+            if (
+                not isinstance(record.get("prompt"), str)
+                or not record["prompt"].strip()
+                or not isinstance(record.get("completion"), str)
+                or not record["completion"].strip()
+                or not isinstance(verification, dict)
+                or verification.get("status") != "passed"
+                or verification.get("verifier") not in VERIFIERS
+                or not isinstance(verification.get("reference_sha256"), str)
+                or len(verification["reference_sha256"]) != 64
+            ):
+                raise ValueError(f"record at line {line_number} lacks valid verification provenance")
+            records.append(record)
+    if len(records) < 2:
+        raise ValueError("at least two verified records are required")
+    return records
 
 
 def split_records(records: list[dict[str, str]], eval_fraction: float = 0.1,
@@ -139,10 +179,7 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
         raise RuntimeError('Install the optional training dependencies with: pip install -e ".[distill]"') from exc
 
     data_file = Path(dataset_path)
-    records = [json.loads(line) for line in data_file.read_text(encoding="utf-8").splitlines() if line.strip()]
-    if not all(isinstance(item, dict) and isinstance(item.get("prompt"), str)
-               and isinstance(item.get("completion"), str) for item in records):
-        raise ValueError("dataset must contain JSONL objects with prompt and completion strings")
+    records = load_verified_records(data_file)
     train_records, eval_records = split_records(records, eval_fraction, seed)
     tokenizer = AutoTokenizer.from_pretrained(base_model, local_files_only=True, trust_remote_code=False)
     if tokenizer.eos_token_id is None:
@@ -214,6 +251,10 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
         "schema_version": 1,
         "training_mode": "lora_sft",
         "base_model": base_model,
+        "base_config_sha256": (
+            _sha256(Path(base_model) / "config.json")
+            if (Path(base_model) / "config.json").is_file() else None
+        ),
         "base_weights_frozen": True,
         "adapter_path": str(adapter_dir),
         "dataset_path": str(data_file),
