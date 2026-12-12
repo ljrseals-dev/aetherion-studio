@@ -90,7 +90,7 @@ def hardware_report() -> dict:
         "recommended_profile": profile,
         "guidance": guidance,
         "cpu_experimental_command": (
-            "mingforge generate --device cpu --device-map none --dtype float32 "
+            "--width 1024 --height 1024 --prompt 'describe your image'"
             "--width 1024 --height 1024 --prompt "describe your image""
         ),
         "official_reference": "https://github.com/inclusionAI/Ming-Image",
