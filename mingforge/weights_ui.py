@@ -20,7 +20,7 @@ main{max-width:1120px;margin:0 auto;padding:36px 22px 64px}.eyebrow{color:var(--
 h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:10px 0}h2{font-size:20px;margin:0 0 16px}.sub{color:var(--muted);max-width:720px}
 .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:26px}.panel{background:rgba(19,28,49,.94);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}.wide{grid-column:1/-1}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}
-label{font-size:12px;color:var(--muted)}input,select{background:#0b1427;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:10px;min-width:0;width:100%}
+label{font-size:12px;color:var(--muted)}input,select,textarea{background:#0b1427;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:10px;min-width:0;width:100%;font:inherit}
 button{border:1px solid #3a597a;border-radius:9px;padding:9px 13px;background:#183552;color:var(--text);font-weight:650;cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#111c30}.danger{border-color:#854b55;background:#351b29}
 .item{border-top:1px solid var(--line);padding:14px 0}.item:first-child{border-top:0}.item strong{display:block}.meta{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 8px;margin:4px 5px 0 0;font-size:11px;color:var(--muted)}.notice{color:var(--warn);min-height:22px;margin:10px 0}.empty{color:var(--muted);padding:12px 0}
@@ -33,8 +33,8 @@ button{border:1px solid #3a597a;border-radius:9px;padding:9px 13px;background:#1
 <section class="panel"><h2>Fetch options</h2><form id="fetch-form">
 <div class="field"><label for="model">Registered model</label><select id="model" required></select></div>
 <div class="field"><label for="revision">Revision (optional commit, tag or branch)</label><input id="revision" maxlength="160" autocomplete="off"></div>
-<div class="field"><label for="include">Include patterns (one per line)</label><input id="include" placeholder="*.safetensors"></div>
-<div class="field"><label for="exclude">Exclude patterns (one per line)</label><input id="exclude" placeholder="*.bin"></div>
+<div class="field"><label for="include">Include patterns (one per line)</label><textarea id="include" rows="2" placeholder="*.safetensors"></textarea></div>
+<div class="field"><label for="exclude">Exclude patterns (one per line)</label><textarea id="exclude" rows="2" placeholder="*.bin"></textarea></div>
 <p class="meta">Only catalog IDs can be fetched. Check model licenses and requirements before downloading.</p><button type="submit">Start managed fetch</button></form></section>
 <section class="panel wide"><div class="row"><h2 style="margin:0;flex:1">Updated-weight discovery</h2><button id="search" class="secondary" type="button">Search updated weights</button></div>
 <div class="row" style="margin:14px 0"><div class="field"><label for="query">Hub search term</label><input id="query" placeholder="image editing"></div>
