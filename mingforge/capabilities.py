@@ -22,8 +22,15 @@ CAPABILITY_CATALOG: dict[str, dict[str, Any]] = {
     "flux-kontext-dev": {
         "name": "FLUX.1 Kontext [dev]", "tasks": ["img2img", "instruction-edit", "reference-edit"],
         "runtimes": ["Diffusers", "ComfyUI", "TensorRT"], "quantizations": ["BF16", "FP8", "FP4"],
-        "license": "FLUX.1-dev non-commercial terms", "minimum_vram_gb": None,
+        "license": "FLUX.1-dev non-commercial terms", "license_acknowledgment_required": True,
+        "minimum_vram_gb": None,
         "evidence": "runtime and hardware depend on exact checkpoint/build",
+    },
+    "flux-fill-dev": {
+        "name": "FLUX.1 Fill [dev]", "tasks": ["inpaint"],
+        "runtimes": ["Diffusers", "ComfyUI"], "quantizations": ["BF16", "FP8"],
+        "license": "FLUX.1-dev non-commercial terms", "license_acknowledgment_required": True,
+        "minimum_vram_gb": None, "evidence": "mask-driven fill; exact build requires local benchmark",
     },
     "qwen-edit-2511": {
         "name": "Qwen-Image-Edit-2511", "tasks": ["img2img", "instruction-edit", "text-edit"],
@@ -123,5 +130,8 @@ def validate_selection(model_id: str, task: str, runtime: str, quantization: str
         violations.append(f"runtime '{runtime}' is not declared for {model_id}")
     if quantization not in model["quantizations"]:
         violations.append(f"quantization '{quantization}' is not declared for {model_id}")
+    if model.get("license_acknowledgment_required"):
+        violations.append("license acknowledgment required before enabling this model")
     return {"valid_candidate": not violations, "violations": violations,
-            "evidence": model["evidence"], "license": model["license"]}
+            "evidence": model["evidence"], "license": model["license"],
+            "license_acknowledgment_required": bool(model.get("license_acknowledgment_required", False))}
