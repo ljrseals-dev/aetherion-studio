@@ -38,10 +38,16 @@ def fetch_model(
     ignore_patterns: list[str] | None = None,
     local_files_only: bool = False,
     force_download: bool = False,
+    license_acknowledged: bool = False,
 ) -> dict[str, Any]:
     models = load_registry()
     if model_id not in models:
         raise ValueError(f"Unknown model id {model_id!r}; run 'mingforge models list'")
+    if models[model_id].get("license_acknowledgment_required") and not license_acknowledged:
+        raise PermissionError(
+            f"Model {model_id!r} requires explicit license acknowledgment; "
+            "review its model card and pass license_acknowledged=True."
+        )
     try:
         from huggingface_hub import HfApi, snapshot_download
     except ImportError as exc:
