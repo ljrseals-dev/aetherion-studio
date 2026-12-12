@@ -322,3 +322,31 @@ mingforge capabilities --vram-gb 24
 ```
 
 The community Ming GGUF catalog entry is an alternate ComfyUI-GGUF path; it does not replace the official Ming inference adapter or imply stock llama.cpp compatibility. See [docs/MODEL_CAPABILITIES.md](docs/MODEL_CAPABILITIES.md) for runtime constraints, license gates, and provenance requirements.
+
+
+## Teacher-to-student distillation and LoRA SFT
+
+A separate training path is available for **small causal language-model students**. It filters externally generated teacher trajectories using deterministic verifiers, then optionally trains LoRA adapters on a local student checkpoint. It does not train Ming-Image or claim compatibility with Ming's custom image-transformer layers.
+
+Install the optional training stack:
+
+```bash
+python -m pip install -e ".[distill]"
+```
+
+Filter examples by verifiable outcomes and retain a hash-bearing report:
+
+```bash
+mingforge distill filter --input data/teacher.jsonl \
+  --output data/verified.jsonl --report artifacts/distillation/filter-report.json
+```
+
+Train a small local student with frozen base weights:
+
+```bash
+mingforge distill train-lora --base-model /models/student-instruct \
+  --dataset data/verified.jsonl --output artifacts/student-lora \
+  --rank 8 --alpha 16 --target-modules q_proj,v_proj
+```
+
+The trainer loads local checkpoints only and disables remote model code. It writes adapter weights and a training manifest with dataset hash, LoRA configuration and held-out loss. Held-out task verification remains necessary before promotion. See [docs/DISTILLATION.md](docs/DISTILLATION.md) for the data schema, verifier behavior, limitations and full workflow.
