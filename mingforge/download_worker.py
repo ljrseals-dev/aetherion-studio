@@ -38,6 +38,7 @@ def main() -> None:
             args.model_id, revision=args.revision, cache_dir=args.cache_dir,
             allow_patterns=args.allow_patterns or None,
             ignore_patterns=args.ignore_patterns or None,
+            license_acknowledged=bool(record.get("license_acknowledged", False)),
         )
         record.update(state="completed", resolved_revision=result["resolved_revision"],
                       snapshot_path=result["snapshot_path"])

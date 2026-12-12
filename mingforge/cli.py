@@ -14,6 +14,7 @@ from .image_ops import refine_mask, apply_mask
 from .export import export_openraster
 from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updated_models
 from .download_jobs import start_download, list_download_jobs, get_download_job, control_download
+from .capabilities import list_capabilities, assess_hardware
 
 def main():
     p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
@@ -47,6 +48,8 @@ def main():
     eo=sub.add_parser("export-ora",help="Package editable RGBA layers into an OpenRaster project")
     eo.add_argument("--layer",action="append",required=True,help="Layer in bottom-to-top order as NAME=PATH")
     eo.add_argument("--out",required=True)
+    cp=sub.add_parser("capabilities",help="Show model/task/runtime capabilities and conservative hardware tiers")
+    cp.add_argument("--vram-gb",type=float,help="Available GPU VRAM in GiB; omitted means unknown")
     models=sub.add_parser("models",help="List, fetch and discover Aetherion model weights")
     model_sub=models.add_subparsers(dest="models_cmd",required=True)
     model_sub.add_parser("list",help="List registered models and license notes")
@@ -58,6 +61,7 @@ def main():
     mf.add_argument("--exclude",action="append",dest="ignore_patterns",help="Skip matching paths; repeatable")
     mf.add_argument("--local-files-only",action="store_true")
     mf.add_argument("--force-download",action="store_true")
+    mf.add_argument("--accept-license",action="store_true",help="Acknowledge the model license when required")
     ms=model_sub.add_parser("search",help="Search recently updated Hugging Face image-model weights")
     ms.add_argument("--query",help="Optional Hub search term")
     ms.add_argument("--days",type=int,default=30)
@@ -65,6 +69,7 @@ def main():
     mstart=model_sub.add_parser("download",help="Start a controllable background model download")
     mstart.add_argument("model_id")
     mstart.add_argument("--revision")
+    mstart.add_argument("--accept-license",action="store_true",help="Acknowledge the model license when required")
     mstart.add_argument("--include", action="append", dest="allow_patterns", help="Restrict downloaded paths; repeatable")
     mstart.add_argument("--exclude", action="append", dest="ignore_patterns", help="Skip matching paths; repeatable")
     model_sub.add_parser("jobs",help="List model download jobs")
@@ -74,6 +79,9 @@ def main():
         control=model_sub.add_parser(action,help=f"{action.title()} a model download job")
         control.add_argument("job_id")
     a=p.parse_args()
+    if a.cmd=="capabilities":
+        print(json.dumps(assess_hardware(a.vram_gb) if a.vram_gb is not None else {"models":list_capabilities(),"hardware":assess_hardware(None)},indent=2))
+        return
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
         image=render(spec,PipelineWeights()); out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True); image.save(out)
@@ -122,13 +130,15 @@ def main():
     elif a.cmd=="models" and a.models_cmd=="fetch":
         print(json.dumps(fetch_model(a.model_id,revision=a.revision,cache_dir=a.cache_dir,
                                      allow_patterns=a.allow_patterns,ignore_patterns=a.ignore_patterns,
-                                     local_files_only=a.local_files_only,force_download=a.force_download),indent=2))
+                                     local_files_only=a.local_files_only,force_download=a.force_download,
+                                     license_acknowledged=a.accept_license),indent=2))
     elif a.cmd=="models" and a.models_cmd=="search":
         print(json.dumps(search_updated_models(a.query,days=a.days,limit=a.limit),indent=2))
     elif a.cmd=="models" and a.models_cmd=="download":
         print(json.dumps(start_download(a.model_id, revision=a.revision,
                                          allow_patterns=a.allow_patterns,
-                                         ignore_patterns=a.ignore_patterns), indent=2))
+                                         ignore_patterns=a.ignore_patterns,
+                                         license_acknowledged=a.accept_license), indent=2))
     elif a.cmd=="models" and a.models_cmd=="jobs":
         print(json.dumps(list_download_jobs(),indent=2))
     elif a.cmd=="models" and a.models_cmd=="status":
