@@ -126,6 +126,8 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
     """Train an adapter on a local causal-LM checkpoint; base weights remain frozen."""
     if rank < 1 or alpha < 1 or max_length < 16 or batch_size < 1 or epochs <= 0:
         raise ValueError("rank, alpha, max_length, batch_size and epochs must be positive")
+    if not 0.0 <= dropout < 1.0 or learning_rate <= 0:
+        raise ValueError("dropout must be in [0, 1) and learning_rate must be positive")
     if not target_modules or any(not item.strip() for item in target_modules):
         raise ValueError("at least one non-empty LoRA target module is required")
     try:
@@ -157,7 +159,12 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
         input_ids = (prompt_ids + completion_ids)[:max_length]
         labels = ([-100] * min(len(prompt_ids), len(input_ids))
                   + completion_ids)[:len(input_ids)]
-        return {"input_ids": input_ids, "attention_mask": [1] * len(input_ids), "labels": labels}
+        attention_mask = [1] * len(input_ids)
+        padding = max_length - len(input_ids)
+        input_ids += [tokenizer.pad_token_id] * padding
+        attention_mask += [0] * padding
+        labels += [-100] * padding
+        return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
 
     class EncodedDataset(torch.utils.data.Dataset):
         def __init__(self, items: list[dict[str, str]]):
