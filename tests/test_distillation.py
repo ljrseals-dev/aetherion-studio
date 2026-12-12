@@ -1,6 +1,13 @@
 import json
 
-from mingforge.distillation import filter_trajectories, split_records, verify_trajectory
+import pytest
+
+from mingforge.distillation import (
+    filter_trajectories,
+    load_verified_records,
+    split_records,
+    verify_trajectory,
+)
 
 
 def test_verifiers_require_explicit_pass():
@@ -12,11 +19,11 @@ def test_verifiers_require_explicit_pass():
         "prompt": "return JSON", "completion": "{bad", "verifier": "json_valid",
     }) == (False, "verification_failed")
     assert verify_trajectory({
-        "prompt": "do something", "completion": "done", "verifier": "python",
+        "prompt": "do something", "completion": "done", "verifier": "regex_match",
     }) == (False, "unsupported_verifier")
 
 
-def test_filter_writes_only_verified_records_and_hash_report(tmp_path):
+def test_filter_preserves_verification_provenance_and_hashes(tmp_path):
     source = tmp_path / "teacher.jsonl"
     source.write_text(
         json.dumps({"id": "a", "prompt": "2+2?", "completion": "4",
@@ -27,13 +34,35 @@ def test_filter_writes_only_verified_records_and_hash_report(tmp_path):
         encoding="utf-8",
     )
     output = tmp_path / "accepted.jsonl"
-    report = filter_trajectories(source, output, tmp_path / "report.json")
+    report_path = tmp_path / "report.json"
+    report = filter_trajectories(source, output, report_path)
     assert report["total_records"] == 3
     assert report["accepted_records"] == 1
     assert report["rejected_records"] == 2
-    assert len(output.read_text(encoding="utf-8").splitlines()) == 1
+    accepted = json.loads(output.read_text(encoding="utf-8"))
+    assert accepted["verification"]["status"] == "passed"
+    assert accepted["verification"]["verifier"] == "exact_match"
+    assert len(accepted["verification"]["reference_sha256"]) == 64
     assert report["source_sha256"]
     assert report["accepted_sha256"]
+    assert len(load_verified_records(output)) == 1
+
+
+def test_filter_rejects_path_collisions_before_writing(tmp_path):
+    source = tmp_path / "teacher.jsonl"
+    source.write_text("{}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="paths must be different"):
+        filter_trajectories(source, tmp_path / "accepted.jsonl", source)
+
+
+def test_training_loader_rejects_unverified_records(tmp_path):
+    dataset = tmp_path / "unverified.jsonl"
+    dataset.write_text(
+        json.dumps({"prompt": "question", "completion": "answer"}) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="verification provenance"):
+        load_verified_records(dataset)
 
 
 def test_split_is_deterministic_and_keeps_both_sets():
