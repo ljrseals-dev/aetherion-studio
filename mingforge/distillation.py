@@ -3,12 +3,11 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-import re
 from pathlib import Path
 from typing import Any
 
 
-VERIFIERS = {"exact_match", "contains", "regex_match", "json_valid"}
+VERIFIERS = {"exact_match", "contains", "json_valid"}
 
 
 def _sha256(path: Path) -> str:
