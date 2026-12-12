@@ -90,7 +90,7 @@ def test_local_cache_only_does_not_claim_immutable_revision(monkeypatch):
     import sys
     import types
 
-    fake = types.SimpleNamespace(snapshot_download=lambda **kwargs: "/tmp/local-snapshot")
+    fake = types.SimpleNamespace(HfApi=object, snapshot_download=lambda **kwargs: "/tmp/local-snapshot")
     monkeypatch.setitem(sys.modules, "huggingface_hub", fake)
     result = fetch_model("ming-design", local_files_only=True)
     assert result["resolved_revision"] is None
