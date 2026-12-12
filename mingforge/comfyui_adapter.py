@@ -124,6 +124,8 @@ class ComfyUIAPI:
                 if status_str == "error":
                     raise ComfyUIError(f"ComfyUI workflow {prompt_id} failed: {status!r}")
                 outputs = entry.get("outputs")
+                if status_str in {"success", "completed"}:
+                    return entry
                 if isinstance(outputs, dict) and outputs:
                     return entry
             time.sleep(self.poll_interval)
