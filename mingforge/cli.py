@@ -76,7 +76,10 @@ def main():
     for action in ("pause","resume","stop","cancel"):
         control=model_sub.add_parser(action,help=f"{action.title()} a model download job")
         control.add_argument("job_id")
-    a=p.parse_args()\n    if a.cmd=="capabilities":\n        print(json.dumps(assess_hardware(a.vram_gb) if a.vram_gb is not None else {"models":list_capabilities(),"hardware":assess_hardware(None)},indent=2))\n        return
+    a=p.parse_args()
+    if a.cmd=="capabilities":
+        print(json.dumps(assess_hardware(a.vram_gb) if a.vram_gb is not None else {"models":list_capabilities(),"hardware":assess_hardware(None)},indent=2))
+        return
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
         image=render(spec,PipelineWeights()); out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True); image.save(out)
