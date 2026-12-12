@@ -95,3 +95,26 @@ def test_local_cache_only_does_not_claim_immutable_revision(monkeypatch):
     result = fetch_model("ming-design", local_files_only=True)
     assert result["resolved_revision"] is None
     assert result["revision_is_immutable"] is False
+
+
+def test_restricted_model_fetch_requires_license_acknowledgment():
+    with pytest.raises(PermissionError, match="license acknowledgment"):
+        fetch_model("flux-kontext-dev")
+
+
+def test_restricted_model_fetch_accepts_explicit_acknowledgment(monkeypatch):
+    import sys
+    import types
+
+    fake = types.SimpleNamespace(
+        HfApi=type("Api", (), {"model_info": lambda self, *args, **kwargs: types.SimpleNamespace(sha="a" * 40)}),
+        snapshot_download=lambda **kwargs: "/tmp/flux-snapshot",
+    )
+    monkeypatch.setitem(sys.modules, "huggingface_hub", fake)
+    result = fetch_model("flux-kontext-dev", license_acknowledged=True)
+    assert result["id"] == "flux-kontext-dev"
+
+
+def test_restricted_managed_download_requires_license_acknowledgment(tmp_path):
+    with pytest.raises(PermissionError, match="license acknowledgment"):
+        download_jobs.start_download("flux-kontext-dev", jobs_dir=tmp_path)
