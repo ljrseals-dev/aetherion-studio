@@ -53,7 +53,8 @@
       "task": "text-to-image,image-editing",
       "license": "Ideogram 4.6 Non-Commercial",
       "source_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev",
-      "notes": "9.3B parameters. Weight license is non-commercial, with a limited commercial exception for organizations below USD 1M annual revenue; hosted/API use requires separate permission."
+      "notes": "9.3B parameters. Weight license is non-commercial, with a limited commercial exception for organizations below USD 1M annual revenue; hosted/API use requires separate permission.",
+      "license_acknowledgment_required": true
     },
     {
       "id": "depth-anything-v2-small",
@@ -81,7 +82,8 @@
       "task": "image-editing",
       "license": "FLUX.1-dev non-commercial license",
       "source_url": "https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev",
-      "notes": "Instruction-guided image editing; non-commercial developer weights. Require license acknowledgment and verify the exact runtime/precision build."
+      "notes": "Instruction-guided image editing; non-commercial developer weights. Require license acknowledgment and verify the exact runtime/precision build.",
+      "license_acknowledgment_required": true
     },
     {
       "id": "flux-fill-dev",
@@ -90,7 +92,8 @@
       "task": "inpainting,outpainting",
       "license": "FLUX.1-dev non-commercial license",
       "source_url": "https://huggingface.co/black-forest-labs/FLUX.1-Fill-dev",
-      "notes": "Mask-driven inpainting/outpainting candidate; verify the exact checkpoint and runtime."
+      "notes": "Mask-driven inpainting/outpainting candidate; verify the exact checkpoint and runtime.",
+      "license_acknowledgment_required": true
     },
     {
       "id": "sdxl-base-1",
