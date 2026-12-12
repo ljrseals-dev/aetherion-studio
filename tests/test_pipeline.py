@@ -73,7 +73,7 @@ def test_ming_layer_decompose_invokes_real_task_and_packages_outputs(tmp_path):
         "p.add_argument('--prompt'); p.add_argument('--input-image'); p.add_argument('--num-layers',type=int,default=1)\n"
         "p.add_argument('--output-dir',required=True); p.add_argument('--resolution',type=int)\n"
         "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\n"
-        "p.add_argument('--attn-implementation'); p.add_argument('--revision'); p.add_argument('--local-files-only',action='store_true')\n"
+        "p.add_argument('--attn-implementation'); p.add_argument('--revision'); p.add_argument('--local-files-only',action='store_true'); p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\n"
         "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
         "from PIL import Image\n"
         "Image.new('RGBA',(40,30),(255,0,0,128)).save(out/'layer_01.png')\n"
