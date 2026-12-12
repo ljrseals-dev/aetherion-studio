@@ -73,6 +73,51 @@
       "source_url": "https://huggingface.co/realrebelai/Ming-Image-Design-0.2_GGUFs",
       "backend": "comfyui-gguf",
       "notes": "Alternative weights only; not compatible with the existing official Ming infer.py adapter or stock llama.cpp by assumption. Requires a compatible ComfyUI-GGUF loader and the matching Ming DiT, text-encoder and VAE components. Quant file, hashes, revision and measured VRAM must be selected and recorded before use."
+    },
+    {
+      "id": "flux-kontext-dev",
+      "name": "FLUX.1 Kontext [dev]",
+      "repo_id": "black-forest-labs/FLUX.1-Kontext-dev",
+      "task": "image-editing",
+      "license": "FLUX.1-dev non-commercial license",
+      "source_url": "https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev",
+      "notes": "Instruction-guided image editing; non-commercial developer weights. Require license acknowledgment and verify the exact runtime/precision build."
+    },
+    {
+      "id": "flux-fill-dev",
+      "name": "FLUX.1 Fill [dev]",
+      "repo_id": "black-forest-labs/FLUX.1-Fill-dev",
+      "task": "inpainting,outpainting",
+      "license": "FLUX.1-dev non-commercial license",
+      "source_url": "https://huggingface.co/black-forest-labs/FLUX.1-Fill-dev",
+      "notes": "Mask-driven inpainting/outpainting candidate; verify the exact checkpoint and runtime."
+    },
+    {
+      "id": "sdxl-base-1",
+      "name": "Stable Diffusion XL 1.0 Base",
+      "repo_id": "stabilityai/stable-diffusion-xl-base-1.0",
+      "task": "text-to-image,image-to-image,inpainting,controlnet",
+      "license": "CreativeML OpenRAIL++",
+      "source_url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+      "notes": "Mature ecosystem; adapters and inpainting checkpoints are separate artifacts and must be registered with their own provenance."
+    },
+    {
+      "id": "wan-2-1-t2v-1-3b",
+      "name": "Wan 2.1 T2V 1.3B",
+      "repo_id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+      "task": "text-to-video",
+      "license": "Apache-2.0",
+      "source_url": "https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+      "notes": "Video workload; offload, resolution, frame count and precision determine memory and latency."
+    },
+    {
+      "id": "shap-e",
+      "name": "Shap-E",
+      "repo_id": "openai/shap-e",
+      "task": "text-to-3d,image-to-3d",
+      "license": "MIT",
+      "source_url": "https://huggingface.co/openai/shap-e",
+      "notes": "Separate 3D generation pipeline; downstream mesh/GLB export requires its own validation."
     }
   ]
 }
