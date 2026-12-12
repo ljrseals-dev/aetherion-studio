@@ -49,7 +49,7 @@ def test_ming_cli_invokes_official_infer_and_collects_outputs(tmp_path):
         "p.add_argument('--output-dir',required=True); p.add_argument('--width',type=int); p.add_argument('--height',type=int)\n"
         "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\n"
         "p.add_argument('--attn-implementation'); p.add_argument('--resolution',type=int); p.add_argument('--revision')\n"
-        "p.add_argument('--local-files-only',action='store_true')\n"
+        "p.add_argument('--local-files-only',action='store_true'); p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\n"
         "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
         "from PIL import Image\nImage.new('RGBA',(a.width or 32,a.height or 32),(0,0,0,255)).save(out/'result.png')\n"
     )
