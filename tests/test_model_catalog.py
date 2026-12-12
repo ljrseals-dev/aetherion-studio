@@ -62,3 +62,36 @@ def test_cancel_removes_only_job_cache_after_worker_exit(tmp_path, monkeypatch):
     result = download_jobs.control_download(job_id, "cancel", jobs_dir=tmp_path)
     assert result["state"] == "cancelled"
     assert not cache.exists()
+
+
+
+def test_fetch_resolves_mutable_tag_to_immutable_commit(monkeypatch):
+    import sys
+    import types
+
+    seen = {}
+    class FakeApi:
+        def model_info(self, repo_id, revision=None, files_metadata=False, token=None):
+            seen["requested_revision"] = revision
+            return types.SimpleNamespace(sha="0123456789abcdef")
+    def fake_snapshot_download(**kwargs):
+        seen["download_revision"] = kwargs["revision"]
+        return "/tmp/model-snapshot"
+    fake = types.SimpleNamespace(HfApi=FakeApi, snapshot_download=fake_snapshot_download)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", fake)
+    result = fetch_model("ming-design", revision="release-tag")
+    assert seen["requested_revision"] == "release-tag"
+    assert seen["download_revision"] == "0123456789abcdef"
+    assert result["resolved_revision"] == "0123456789abcdef"
+    assert result["revision_is_immutable"] is True
+
+
+def test_local_cache_only_does_not_claim_immutable_revision(monkeypatch):
+    import sys
+    import types
+
+    fake = types.SimpleNamespace(snapshot_download=lambda **kwargs: "/tmp/local-snapshot")
+    monkeypatch.setitem(sys.modules, "huggingface_hub", fake)
+    result = fetch_model("ming-design", local_files_only=True)
+    assert result["resolved_revision"] is None
+    assert result["revision_is_immutable"] is False
