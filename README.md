@@ -309,3 +309,16 @@ mingforge models cancel <job-id>
 Pause/resume use POSIX process signals on Linux/macOS. Stop retains the job-specific Hugging Face cache; resume restarts the worker and can reuse completed cache objects. Cancel removes only that job's isolated cache after the worker exits. The managed status is lifecycle-based because the current Hugging Face snapshot API does not expose a stable byte-progress callback. On Windows, use synchronous `mingforge models fetch`.
 
 Managed downloads accept repeatable include/exclude filters. The curated catalog, model revision pinning, and original Ming-Image integration remain unchanged. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md).
+
+
+### Model capability and hardware matrix
+
+Inspect the evidence-aware model/task/runtime catalog and a conservative VRAM-tier view:
+
+```bash
+mingforge capabilities
+mingforge capabilities --vram-gb 8
+mingforge capabilities --vram-gb 24
+```
+
+The community Ming GGUF catalog entry is an alternate ComfyUI-GGUF path; it does not replace the official Ming inference adapter or imply stock llama.cpp compatibility. See [docs/MODEL_CAPABILITIES.md](docs/MODEL_CAPABILITIES.md) for runtime constraints, license gates, and provenance requirements.
