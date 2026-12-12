@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from .download_jobs import control_download, list_download_jobs, start_download
-from .model_catalog import list_models, search_updated_models
+from .model_catalog import list_models, load_registry, search_updated_models
 
 _MAX_BODY = 64 * 1024
 _JOB_ACTION = re.compile(r"^/api/jobs/([0-9a-f]{32})/(pause|resume|stop|cancel)$")
@@ -126,6 +126,8 @@ class WeightsHandler(BaseHTTPRequestHandler):
                 exclude = payload.get("exclude", [])
                 if not isinstance(model_id, str) or not model_id:
                     raise ValueError("model_id must be a registered catalog ID")
+                if model_id not in load_registry():
+                    raise ValueError("Unknown model ID; fetches require a curated registry entry")
                 if revision is not None and (not isinstance(revision, str) or len(revision) > 160):
                     raise ValueError("revision must be a string of at most 160 characters")
                 for label, patterns in (("include", include), ("exclude", exclude)):
