@@ -14,6 +14,7 @@ from .image_ops import refine_mask, apply_mask
 from .export import export_openraster
 from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updated_models
 from .download_jobs import start_download, list_download_jobs, get_download_job, control_download
+from .capabilities import list_capabilities, assess_hardware
 
 def main():
     p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
@@ -47,6 +48,8 @@ def main():
     eo=sub.add_parser("export-ora",help="Package editable RGBA layers into an OpenRaster project")
     eo.add_argument("--layer",action="append",required=True,help="Layer in bottom-to-top order as NAME=PATH")
     eo.add_argument("--out",required=True)
+    cp=sub.add_parser("capabilities",help="Show model/task/runtime capabilities and conservative hardware tiers")
+    cp.add_argument("--vram-gb",type=float,help="Available GPU VRAM in GiB; omitted means unknown")
     models=sub.add_parser("models",help="List, fetch and discover Aetherion model weights")
     model_sub=models.add_subparsers(dest="models_cmd",required=True)
     model_sub.add_parser("list",help="List registered models and license notes")
@@ -73,7 +76,7 @@ def main():
     for action in ("pause","resume","stop","cancel"):
         control=model_sub.add_parser(action,help=f"{action.title()} a model download job")
         control.add_argument("job_id")
-    a=p.parse_args()
+    a=p.parse_args()\n    if a.cmd=="capabilities":\n        print(json.dumps(assess_hardware(a.vram_gb) if a.vram_gb is not None else {"models":list_capabilities(),"hardware":assess_hardware(None)},indent=2))\n        return
     if a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
         image=render(spec,PipelineWeights()); out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True); image.save(out)
