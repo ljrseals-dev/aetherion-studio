@@ -13,6 +13,7 @@ from .presets import PRESETS, get_preset
 from .image_ops import refine_mask, apply_mask
 from .export import export_openraster
 from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updated_models
+from .hardware import hardware_report
 
 def main():
     p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
@@ -27,12 +28,18 @@ def main():
     mg.add_argument("--steps",type=int,default=12); mg.add_argument("--cfg",type=float,default=1.0); mg.add_argument("--seed",type=int,default=42)
     mg.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
     mg.add_argument("--revision"); mg.add_argument("--offline",action="store_true"); mg.add_argument("--out",default="artifacts/ming-generation")
+    mg.add_argument("--device",default="cuda:0",help="inference device; use cpu only as an experimental fallback")
+    mg.add_argument("--device-map",choices=("balanced","none","auto"),default="balanced",help="auto maps the language model; image-generation modules remain on --device")
+    mg.add_argument("--num-gpus",type=int,default=1); mg.add_argument("--dtype",choices=("bfloat16","float16","float32"),default="bfloat16")
     md=sub.add_parser("decompose",help="Run actual Ming-Image-0.2-Design-Layer inference on an input image")
     md.add_argument("--ming-repo",required=False); md.add_argument("--model",default=LAYER_MODEL)
     md.add_argument("--input-image",required=True); md.add_argument("--prompt"); md.add_argument("--num-layers",type=int)
     md.add_argument("--resolution",type=int,choices=(512,1024),default=512); md.add_argument("--steps",type=int,default=12); md.add_argument("--cfg",type=float,default=2.0)
     md.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
     md.add_argument("--revision"); md.add_argument("--offline",action="store_true"); md.add_argument("--out",default="artifacts/ming-layers")
+    md.add_argument("--device",default="cuda:0",help="inference device; use cpu only as an experimental fallback")
+    md.add_argument("--device-map",choices=("balanced","none","auto"),default="balanced",help="auto maps the language model; image-generation modules remain on --device")
+    md.add_argument("--num-gpus",type=int,default=1); md.add_argument("--dtype",choices=("bfloat16","float16","float32"),default="bfloat16")
     si=sub.add_parser("studio-init",help="Create a structured visual-design project workspace")
     si.add_argument("--project",required=True); si.add_argument("--title",required=True)
     sp=sub.add_parser("studio-plan",help="Ask the configured local Llama model for a structured visual production plan")
@@ -46,6 +53,7 @@ def main():
     eo=sub.add_parser("export-ora",help="Package editable RGBA layers into an OpenRaster project")
     eo.add_argument("--layer",action="append",required=True,help="Layer in bottom-to-top order as NAME=PATH")
     eo.add_argument("--out",required=True)
+    sub.add_parser("hardware",help="Report local CPU, RAM and available GPU devices with honest inference guidance")
     models=sub.add_parser("models",help="List, fetch and discover Aetherion model weights")
     model_sub=models.add_subparsers(dest="models_cmd",required=True)
     model_sub.add_parser("list",help="List registered models and license notes")
@@ -73,7 +81,8 @@ def main():
     elif a.cmd=="generate":
         runner=MingCLI(a.ming_repo)
         result=runner.generate(a.prompt,a.out,model=a.model,width=a.width,height=a.height,steps=a.steps,
-                               cfg=a.cfg,seed=a.seed,attention=a.attention,offline=a.offline,revision=a.revision)
+                               cfg=a.cfg,seed=a.seed,attention=a.attention,offline=a.offline,revision=a.revision,
+                               device=a.device,device_map=a.device_map,num_gpus=a.num_gpus,dtype=a.dtype)
         print(json.dumps({"task":result.task,"files":[str(x) for x in result.files],
                           "elapsed_seconds":result.elapsed_seconds,"command":result.command},indent=2))
     elif a.cmd=="decompose":
@@ -105,6 +114,8 @@ def main():
         plan_path=save_plan(a.project,plan,brief_path)
         print(json.dumps({"plan":str(plan_path),"status":"planned-not-rendered",
                           "project":str(Path(a.project).resolve())},indent=2))
+    elif a.cmd=="hardware":
+        print(json.dumps(hardware_report(),indent=2))
     elif a.cmd=="models" and a.models_cmd=="list":
         print(json.dumps(list_models(),indent=2))
     elif a.cmd=="models" and a.models_cmd=="fetch":
