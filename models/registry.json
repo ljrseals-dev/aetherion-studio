@@ -63,6 +63,16 @@
       "license": "Apache-2.0",
       "source_url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf",
       "notes": "Lightweight depth-estimation checkpoint."
+    },
+    {
+      "id": "ming-design-02-gguf",
+      "name": "Ming-Image-Design-0.2 GGUF (community alternative)",
+      "repo_id": "realrebelai/Ming-Image-Design-0.2_GGUFs",
+      "task": "text-to-image",
+      "license": "Review upstream Ming license and community conversion provenance",
+      "source_url": "https://huggingface.co/realrebelai/Ming-Image-Design-0.2_GGUFs",
+      "backend": "comfyui-gguf",
+      "notes": "Alternative weights only; not compatible with the existing official Ming infer.py adapter or stock llama.cpp by assumption. Requires a compatible ComfyUI-GGUF loader and the matching Ming DiT, text-encoder and VAE components. Quant file, hashes, revision and measured VRAM must be selected and recorded before use."
     }
   ]
 }
