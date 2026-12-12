@@ -26,7 +26,7 @@ The registry lists community quantization labels as candidates, not measured per
 
 ## Model/runtime notes
 
-- FLUX.1 Kontext [dev] has non-commercial developer-weight terms; show a license acknowledgment before enabling a commercial workflow.
+- FLUX.1 Kontext [dev] and FLUX.1 Fill [dev] carry non-commercial developer-weight terms. Aetherion blocks CLI, managed, and weights-UI downloads until the user explicitly acknowledges the model terms. Use `--accept-license` on `models fetch` or `models download` after reviewing the model card. This records acknowledgment for the download job; it does not grant commercial rights.
 - Qwen-Image-Edit is a separate 20B editing family; quantization artifacts need independent provenance and quality checks.
 - SDXL has broad inpainting and ControlNet support. Do not assume the ComfyUI-GGUF loader is suitable for convolution-heavy SDXL components.
 - Real-ESRGAN uses a restoration/upscaling path, not a text-to-image adapter.
