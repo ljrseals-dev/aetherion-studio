@@ -21,6 +21,8 @@ def main() -> None:
     parser.add_argument("--model-id", required=True)
     parser.add_argument("--cache-dir", required=True)
     parser.add_argument("--revision")
+    parser.add_argument("--include", action="append", dest="allow_patterns", default=[])
+    parser.add_argument("--exclude", action="append", dest="ignore_patterns", default=[])
     args = parser.parse_args()
     job_file = Path(args.job_file)
     # Parent records the worker PID before releasing this startup handshake.
@@ -32,7 +34,11 @@ def main() -> None:
     else:
         raise RuntimeError("Download job startup handshake timed out")
     try:
-        result = fetch_model(args.model_id, revision=args.revision, cache_dir=args.cache_dir)
+        result = fetch_model(
+            args.model_id, revision=args.revision, cache_dir=args.cache_dir,
+            allow_patterns=args.allow_patterns or None,
+            ignore_patterns=args.ignore_patterns or None,
+        )
         record.update(state="completed", resolved_revision=result["resolved_revision"],
                       snapshot_path=result["snapshot_path"])
     except BaseException as exc:

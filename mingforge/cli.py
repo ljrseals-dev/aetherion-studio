@@ -65,6 +65,8 @@ def main():
     mstart=model_sub.add_parser("download",help="Start a controllable background model download")
     mstart.add_argument("model_id")
     mstart.add_argument("--revision")
+    mstart.add_argument("--include", action="append", dest="allow_patterns", help="Restrict downloaded paths; repeatable")
+    mstart.add_argument("--exclude", action="append", dest="ignore_patterns", help="Skip matching paths; repeatable")
     model_sub.add_parser("jobs",help="List model download jobs")
     mstatus=model_sub.add_parser("status",help="Show a model download job")
     mstatus.add_argument("job_id")
@@ -124,7 +126,9 @@ def main():
     elif a.cmd=="models" and a.models_cmd=="search":
         print(json.dumps(search_updated_models(a.query,days=a.days,limit=a.limit),indent=2))
     elif a.cmd=="models" and a.models_cmd=="download":
-        print(json.dumps(start_download(a.model_id,revision=a.revision),indent=2))
+        print(json.dumps(start_download(a.model_id, revision=a.revision,
+                                         allow_patterns=a.allow_patterns,
+                                         ignore_patterns=a.ignore_patterns), indent=2))
     elif a.cmd=="models" and a.models_cmd=="jobs":
         print(json.dumps(list_download_jobs(),indent=2))
     elif a.cmd=="models" and a.models_cmd=="status":
