@@ -50,13 +50,15 @@ def fetch_model(
     entry = models[model_id]
     repo_id = entry["repo_id"]
     if local_files_only:
-        resolved_revision = revision or "main"
+        # A local cache lookup cannot prove which immutable Hub commit is present.
+        resolved_revision = None
     else:
         info = HfApi().model_info(repo_id, revision=revision, files_metadata=False, token=os.getenv("HF_TOKEN"))
-        resolved_revision = revision or info.sha
+        # Resolve branches and tags too; never record a mutable ref as the artifact identity.
+        resolved_revision = info.sha
     snapshot = snapshot_download(
         repo_id=repo_id,
-        revision=resolved_revision,
+        revision=resolved_revision or revision,
         cache_dir=str(cache_dir),
         allow_patterns=allow_patterns,
         ignore_patterns=ignore_patterns,
@@ -67,7 +69,9 @@ def fetch_model(
     return {
         "id": model_id,
         "repo_id": repo_id,
+        "requested_revision": revision,
         "resolved_revision": resolved_revision,
+        "revision_is_immutable": resolved_revision is not None,
         "snapshot_path": str(snapshot),
         "cache_dir": str(cache_dir),
         "source_url": entry["source_url"],
