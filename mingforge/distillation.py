@@ -1,0 +1,233 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import random
+import re
+from pathlib import Path
+from typing import Any
+
+
+VERIFIERS = {"exact_match", "contains", "regex_match", "json_valid"}
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _normalise(value: str) -> str:
+    return " ".join(value.strip().split())
+
+
+def verify_trajectory(record: dict[str, Any]) -> tuple[bool, str]:
+    """Apply a small, deterministic verifier; never execute dataset-supplied code."""
+    prompt = record.get("prompt")
+    completion = record.get("completion")
+    verifier = record.get("verifier")
+    reference = record.get("reference", "")
+    if not isinstance(prompt, str) or not prompt.strip():
+        return False, "missing_prompt"
+    if not isinstance(completion, str) or not completion.strip():
+        return False, "missing_completion"
+    if verifier not in VERIFIERS:
+        return False, "unsupported_verifier"
+    if verifier == "exact_match":
+        passed = _normalise(completion) == _normalise(str(reference))
+    elif verifier == "contains":
+        passed = bool(str(reference)) and str(reference) in completion
+    elif verifier == "regex_match":
+        try:
+            passed = re.search(str(reference), completion) is not None
+        except re.error:
+            return False, "invalid_reference_regex"
+    else:
+        try:
+            json.loads(completion)
+            passed = True
+        except (TypeError, ValueError):
+            passed = False
+    return (True, "verified") if passed else (False, "verification_failed")
+
+
+def filter_trajectories(input_path: str | Path, output_path: str | Path,
+                        report_path: str | Path | None = None) -> dict[str, Any]:
+    """Keep only records that pass an explicit built-in verifier."""
+    source = Path(input_path)
+    destination = Path(output_path)
+    if source.resolve() == destination.resolve():
+        raise ValueError("input and output paths must be different")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    accepted: list[dict[str, Any]] = []
+    rejected: dict[str, int] = {}
+    total = 0
+    with source.open("r", encoding="utf-8") as stream, destination.open("w", encoding="utf-8") as output:
+        for line_number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            total += 1
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                rejected["invalid_jsonl"] = rejected.get("invalid_jsonl", 0) + 1
+                continue
+            if not isinstance(record, dict):
+                rejected["record_not_object"] = rejected.get("record_not_object", 0) + 1
+                continue
+            passed, reason = verify_trajectory(record)
+            if passed:
+                clean = {key: record[key] for key in ("id", "prompt", "completion")}
+                clean["id"] = str(clean.get("id") or f"line-{line_number}")
+                accepted.append(clean)
+                output.write(json.dumps(clean, ensure_ascii=False) + "\n")
+            else:
+                rejected[reason] = rejected.get(reason, 0) + 1
+    report = {
+        "schema_version": 1,
+        "source": str(source),
+        "source_sha256": _sha256(source),
+        "accepted_file": str(destination),
+        "accepted_sha256": _sha256(destination),
+        "total_records": total,
+        "accepted_records": len(accepted),
+        "rejected_records": total - len(accepted),
+        "rejection_reasons": rejected,
+        "verifiers": sorted(VERIFIERS),
+    }
+    if report_path is not None:
+        report_file = Path(report_path)
+        report_file.parent.mkdir(parents=True, exist_ok=True)
+        report_file.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def split_records(records: list[dict[str, str]], eval_fraction: float = 0.1,
+                  seed: int = 42) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    if not 0.0 < eval_fraction < 1.0:
+        raise ValueError("eval_fraction must be between 0 and 1")
+    if len(records) < 2:
+        raise ValueError("at least two verified records are required")
+    indices = list(range(len(records)))
+    random.Random(seed).shuffle(indices)
+    eval_count = max(1, min(len(records) - 1, round(len(records) * eval_fraction)))
+    eval_indices = set(indices[:eval_count])
+    train = [record for index, record in enumerate(records) if index not in eval_indices]
+    evaluation = [record for index, record in enumerate(records) if index in eval_indices]
+    return train, evaluation
+
+
+def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path,
+               *, rank: int = 8, alpha: int = 16, dropout: float = 0.05,
+               epochs: float = 1.0, learning_rate: float = 2e-4,
+               max_length: int = 1024, batch_size: int = 1,
+               eval_fraction: float = 0.1, seed: int = 42,
+               target_modules: tuple[str, ...] = ("q_proj", "v_proj")) -> dict[str, Any]:
+    """Train an adapter on a local causal-LM checkpoint; base weights remain frozen."""
+    if rank < 1 or alpha < 1 or max_length < 16 or batch_size < 1 or epochs <= 0:
+        raise ValueError("rank, alpha, max_length, batch_size and epochs must be positive")
+    if not 0.0 <= dropout < 1.0 or learning_rate <= 0:
+        raise ValueError("dropout must be in [0, 1) and learning_rate must be positive")
+    if not target_modules or any(not item.strip() for item in target_modules):
+        raise ValueError("at least one non-empty LoRA target module is required")
+    try:
+        import torch
+        from peft import LoraConfig, TaskType, get_peft_model
+        from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments
+    except ImportError as exc:
+        raise RuntimeError('Install the optional training dependencies with: pip install -e ".[distill]"') from exc
+
+    data_file = Path(dataset_path)
+    records = [json.loads(line) for line in data_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not all(isinstance(item, dict) and isinstance(item.get("prompt"), str)
+               and isinstance(item.get("completion"), str) for item in records):
+        raise ValueError("dataset must contain JSONL objects with prompt and completion strings")
+    train_records, eval_records = split_records(records, eval_fraction, seed)
+    tokenizer = AutoTokenizer.from_pretrained(base_model, local_files_only=True, trust_remote_code=False)
+    if tokenizer.eos_token_id is None:
+        raise ValueError("student tokenizer must define an EOS token")
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    def encode(record: dict[str, str]) -> dict[str, list[int]]:
+        prompt_ids = tokenizer(record["prompt"], add_special_tokens=True,
+                               truncation=True, max_length=max_length // 2)["input_ids"]
+        completion_ids = tokenizer(record["completion"], add_special_tokens=False,
+                                   truncation=True,
+                                   max_length=max(1, max_length - len(prompt_ids) - 1))["input_ids"]
+        completion_ids = completion_ids + [tokenizer.eos_token_id]
+        input_ids = (prompt_ids + completion_ids)[:max_length]
+        labels = ([-100] * min(len(prompt_ids), len(input_ids))
+                  + completion_ids)[:len(input_ids)]
+        attention_mask = [1] * len(input_ids)
+        padding = max_length - len(input_ids)
+        input_ids += [tokenizer.pad_token_id] * padding
+        attention_mask += [0] * padding
+        labels += [-100] * padding
+        return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
+
+    class EncodedDataset(torch.utils.data.Dataset):
+        def __init__(self, items: list[dict[str, str]]):
+            self.items = [encode(item) for item in items]
+        def __len__(self) -> int:
+            return len(self.items)
+        def __getitem__(self, index: int) -> dict[str, Any]:
+            return {key: torch.tensor(value, dtype=torch.long)
+                    for key, value in self.items[index].items()}
+
+    model = AutoModelForCausalLM.from_pretrained(
+        base_model, local_files_only=True, trust_remote_code=False
+    )
+    model.config.use_cache = False
+    config = LoraConfig(
+        task_type=TaskType.CAUSAL_LM, r=rank, lora_alpha=alpha,
+        lora_dropout=dropout, target_modules=list(target_modules),
+        bias="none",
+    )
+    model = get_peft_model(model, config)
+    model.print_trainable_parameters()
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    args = TrainingArguments(
+        output_dir=str(destination / "trainer-state"),
+        num_train_epochs=epochs,
+        per_device_train_batch_size=batch_size,
+        learning_rate=learning_rate,
+        logging_steps=10,
+        save_strategy="no",
+        report_to="none",
+        seed=seed,
+        remove_unused_columns=False,
+    )
+    trainer = Trainer(
+        model=model, args=args,
+        train_dataset=EncodedDataset(train_records),
+        eval_dataset=EncodedDataset(eval_records),
+    )
+    trainer.train()
+    metrics = trainer.evaluate()
+    adapter_dir = destination / "adapter"
+    model.save_pretrained(adapter_dir)
+    tokenizer.save_pretrained(adapter_dir)
+    result = {
+        "schema_version": 1,
+        "training_mode": "lora_sft",
+        "base_model": base_model,
+        "base_weights_frozen": True,
+        "adapter_path": str(adapter_dir),
+        "dataset_path": str(data_file),
+        "dataset_sha256": _sha256(data_file),
+        "records": {"train": len(train_records), "held_out": len(eval_records)},
+        "lora": {"rank": rank, "alpha": alpha, "dropout": dropout,
+                 "target_modules": list(target_modules)},
+        "training": {"epochs": epochs, "learning_rate": learning_rate,
+                     "max_length": max_length, "batch_size": batch_size, "seed": seed},
+        "held_out_metrics": metrics,
+        "evaluation_note": "Held-out loss only; task quality requires a task-specific verifier.",
+    }
+    (destination / "training-manifest.json").write_text(
+        json.dumps(result, indent=2, default=str) + "\n", encoding="utf-8"
+    )
+    return result

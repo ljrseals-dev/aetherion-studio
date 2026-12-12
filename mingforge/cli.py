@@ -15,9 +15,10 @@ from .export import export_openraster
 from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updated_models
 from .download_jobs import start_download, list_download_jobs, get_download_job, control_download
 from .capabilities import list_capabilities, assess_hardware
+from .distillation import filter_trajectories, train_lora
 
 def main():
-    p=argparse.ArgumentParser(prog="mingforge",description="MingForge visual design studio, Ming inference and local Llama planning")
+    p=argparse.ArgumentParser(prog="mingforge",description="Aetherion visual design studio, Ming inference and local model training")
     sub=p.add_subparsers(dest="cmd",required=True)
     g=sub.add_parser("demo",help="Run the deterministic procedural demonstration; no neural model is loaded")
     g.add_argument("--prompt",default="A luminous robot in a misty futuristic city"); g.add_argument("--out",default="artifacts/demo.png")
@@ -40,7 +41,7 @@ def main():
     sp=sub.add_parser("studio-plan",help="Ask the configured local Llama model for a structured visual production plan")
     sp.add_argument("--project",required=True); sp.add_argument("--brief",required=True)
     sp.add_argument("--aspect-ratio",default="16:9"); sp.add_argument("--output-target",default="high-quality visual design"); sp.add_argument("--llama-config",default="configs/llama32-1b-local.json")
-    sub.add_parser("presets",help="List built-in commercial, architecture, fashion, sports, documentary and game-art direction presets")
+    sub.add_parser("presets",help="List built-in visual direction presets")
     mr=sub.add_parser("mask-refine",help="Create a derived mask with optional threshold, feather and inversion")
     mr.add_argument("--input",required=True); mr.add_argument("--out",required=True); mr.add_argument("--threshold",type=int); mr.add_argument("--feather",type=float,default=0.0); mr.add_argument("--invert",action="store_true")
     ma=sub.add_parser("mask-apply",help="Apply a same-size grayscale mask to an image alpha channel")
@@ -50,6 +51,17 @@ def main():
     eo.add_argument("--out",required=True)
     cp=sub.add_parser("capabilities",help="Show model/task/runtime capabilities and conservative hardware tiers")
     cp.add_argument("--vram-gb",type=float,help="Available GPU VRAM in GiB; omitted means unknown")
+    distill=sub.add_parser("distill",help="Filter teacher trajectories and train a small student with LoRA SFT")
+    distill_sub=distill.add_subparsers(dest="distill_cmd",required=True)
+    df=distill_sub.add_parser("filter",help="Keep only teacher examples passing deterministic verifiers")
+    df.add_argument("--input",required=True); df.add_argument("--output",required=True); df.add_argument("--report",default="artifacts/distillation/filter-report.json")
+    dt=distill_sub.add_parser("train-lora",help="Train LoRA adapters on a local causal-LM student checkpoint")
+    dt.add_argument("--base-model",required=True); dt.add_argument("--dataset",required=True); dt.add_argument("--output",required=True)
+    dt.add_argument("--rank",type=int,default=8); dt.add_argument("--alpha",type=int,default=16); dt.add_argument("--dropout",type=float,default=0.05)
+    dt.add_argument("--epochs",type=float,default=1.0); dt.add_argument("--learning-rate",type=float,default=2e-4)
+    dt.add_argument("--max-length",type=int,default=1024); dt.add_argument("--batch-size",type=int,default=1)
+    dt.add_argument("--eval-fraction",type=float,default=0.1); dt.add_argument("--seed",type=int,default=42)
+    dt.add_argument("--target-modules",default="q_proj,v_proj",help="Comma-separated module names; verify these exist in the student architecture")
     models=sub.add_parser("models",help="List, fetch and discover Aetherion model weights")
     model_sub=models.add_subparsers(dest="models_cmd",required=True)
     model_sub.add_parser("list",help="List registered models and license notes")
@@ -59,30 +71,30 @@ def main():
     mf.add_argument("--cache-dir",default=str(DEFAULT_CACHE))
     mf.add_argument("--include",action="append",dest="allow_patterns",help="Restrict downloaded paths; repeatable")
     mf.add_argument("--exclude",action="append",dest="ignore_patterns",help="Skip matching paths; repeatable")
-    mf.add_argument("--local-files-only",action="store_true")
-    mf.add_argument("--force-download",action="store_true")
+    mf.add_argument("--local-files-only",action="store_true"); mf.add_argument("--force-download",action="store_true")
     mf.add_argument("--accept-license",action="store_true",help="Acknowledge the model license when required")
     ms=model_sub.add_parser("search",help="Search recently updated Hugging Face image-model weights")
-    ms.add_argument("--query",help="Optional Hub search term")
-    ms.add_argument("--days",type=int,default=30)
-    ms.add_argument("--limit",type=int,default=20)
+    ms.add_argument("--query"); ms.add_argument("--days",type=int,default=30); ms.add_argument("--limit",type=int,default=20)
     mstart=model_sub.add_parser("download",help="Start a controllable background model download")
-    mstart.add_argument("model_id")
-    mstart.add_argument("--revision")
-    mstart.add_argument("--accept-license",action="store_true",help="Acknowledge the model license when required")
-    mstart.add_argument("--include", action="append", dest="allow_patterns", help="Restrict downloaded paths; repeatable")
-    mstart.add_argument("--exclude", action="append", dest="ignore_patterns", help="Skip matching paths; repeatable")
+    mstart.add_argument("model_id"); mstart.add_argument("--revision"); mstart.add_argument("--accept-license",action="store_true")
+    mstart.add_argument("--include",action="append",dest="allow_patterns"); mstart.add_argument("--exclude",action="append",dest="ignore_patterns")
     model_sub.add_parser("jobs",help="List model download jobs")
-    mstatus=model_sub.add_parser("status",help="Show a model download job")
-    mstatus.add_argument("job_id")
+    mstatus=model_sub.add_parser("status",help="Show a model download job"); mstatus.add_argument("job_id")
     for action in ("pause","resume","stop","cancel"):
-        control=model_sub.add_parser(action,help=f"{action.title()} a model download job")
-        control.add_argument("job_id")
+        control=model_sub.add_parser(action,help=f"{action.title()} a model download job"); control.add_argument("job_id")
     a=p.parse_args()
     if a.cmd=="capabilities":
         print(json.dumps(assess_hardware(a.vram_gb) if a.vram_gb is not None else {"models":list_capabilities(),"hardware":assess_hardware(None)},indent=2))
         return
-    if a.cmd=="demo":
+    if a.cmd=="distill" and a.distill_cmd=="filter":
+        print(json.dumps(filter_trajectories(a.input,a.output,a.report),indent=2))
+    elif a.cmd=="distill" and a.distill_cmd=="train-lora":
+        result=train_lora(a.base_model,a.dataset,a.output,rank=a.rank,alpha=a.alpha,dropout=a.dropout,
+                           epochs=a.epochs,learning_rate=a.learning_rate,max_length=a.max_length,
+                           batch_size=a.batch_size,eval_fraction=a.eval_fraction,seed=a.seed,
+                           target_modules=tuple(x.strip() for x in a.target_modules.split(",") if x.strip()))
+        print(json.dumps(result,indent=2,default=str))
+    elif a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
         image=render(spec,PipelineWeights()); out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True); image.save(out)
         trace["image"]=str(out); print(json.dumps(trace,indent=2))
@@ -92,18 +104,15 @@ def main():
         out.write_text(json.dumps({"design":spec.to_dict(),"result":result},indent=2)); print(json.dumps(result["best"],indent=2))
     elif a.cmd=="generate":
         runner=MingCLI(a.ming_repo)
-        result=runner.generate(a.prompt,a.out,model=a.model,width=a.width,height=a.height,steps=a.steps,
-                               cfg=a.cfg,seed=a.seed,attention=a.attention,offline=a.offline,revision=a.revision)
-        print(json.dumps({"task":result.task,"files":[str(x) for x in result.files],
-                          "elapsed_seconds":result.elapsed_seconds,"command":result.command},indent=2))
+        result=runner.generate(a.prompt,a.out,model=a.model,width=a.width,height=a.height,steps=a.steps,cfg=a.cfg,seed=a.seed,
+                               attention=a.attention,offline=a.offline,revision=a.revision)
+        print(json.dumps({"task":result.task,"files":[str(x) for x in result.files],"elapsed_seconds":result.elapsed_seconds,"command":result.command},indent=2))
     elif a.cmd=="decompose":
         runner=MingCLI(a.ming_repo)
-        result=runner.decompose(a.input_image,a.out,prompt=a.prompt,num_layers=a.num_layers,
-                                model=a.model,resolution=a.resolution,steps=a.steps,cfg=a.cfg,
-                                attention=a.attention,offline=a.offline,revision=a.revision)
+        result=runner.decompose(a.input_image,a.out,prompt=a.prompt,num_layers=a.num_layers,model=a.model,
+                                resolution=a.resolution,steps=a.steps,cfg=a.cfg,attention=a.attention,offline=a.offline,revision=a.revision)
         manifest=package_layer_outputs(result.files,Path(a.out)/"packaged")
-        print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,
-                          "manifest":manifest,"command":result.command},indent=2))
+        print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,"manifest":manifest,"command":result.command},indent=2))
     elif a.cmd=="presets":
         print(json.dumps({name:get_preset(name) for name in sorted(PRESETS)},indent=2))
     elif a.cmd=="mask-refine":
@@ -123,22 +132,18 @@ def main():
         brief_path=save_brief(a.project,a.brief)
         plan=LlamaDesignClient(LlamaConfig.from_file(a.llama_config)).plan(a.brief,aspect_ratio=a.aspect_ratio,output_target=a.output_target)
         plan_path=save_plan(a.project,plan,brief_path)
-        print(json.dumps({"plan":str(plan_path),"status":"planned-not-rendered",
-                          "project":str(Path(a.project).resolve())},indent=2))
+        print(json.dumps({"plan":str(plan_path),"status":"planned-not-rendered","project":str(Path(a.project).resolve())},indent=2))
     elif a.cmd=="models" and a.models_cmd=="list":
         print(json.dumps(list_models(),indent=2))
     elif a.cmd=="models" and a.models_cmd=="fetch":
-        print(json.dumps(fetch_model(a.model_id,revision=a.revision,cache_dir=a.cache_dir,
-                                     allow_patterns=a.allow_patterns,ignore_patterns=a.ignore_patterns,
-                                     local_files_only=a.local_files_only,force_download=a.force_download,
+        print(json.dumps(fetch_model(a.model_id,revision=a.revision,cache_dir=a.cache_dir,allow_patterns=a.allow_patterns,
+                                     ignore_patterns=a.ignore_patterns,local_files_only=a.local_files_only,force_download=a.force_download,
                                      license_acknowledged=a.accept_license),indent=2))
     elif a.cmd=="models" and a.models_cmd=="search":
         print(json.dumps(search_updated_models(a.query,days=a.days,limit=a.limit),indent=2))
     elif a.cmd=="models" and a.models_cmd=="download":
-        print(json.dumps(start_download(a.model_id, revision=a.revision,
-                                         allow_patterns=a.allow_patterns,
-                                         ignore_patterns=a.ignore_patterns,
-                                         license_acknowledged=a.accept_license), indent=2))
+        print(json.dumps(start_download(a.model_id,revision=a.revision,allow_patterns=a.allow_patterns,
+                                        ignore_patterns=a.ignore_patterns,license_acknowledged=a.accept_license),indent=2))
     elif a.cmd=="models" and a.models_cmd=="jobs":
         print(json.dumps(list_download_jobs(),indent=2))
     elif a.cmd=="models" and a.models_cmd=="status":
