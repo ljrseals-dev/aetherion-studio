@@ -26,10 +26,13 @@ Supported deterministic verifiers:
 
 - `exact_match`: whitespace-normalized completion equals the reference.
 - `contains`: completion contains the reference string.
-- `regex_match`: reference is a regular expression matched against completion.
 - `json_valid`: completion parses as JSON.
 
-No dataset-supplied code is executed. Unsupported verifiers fail closed. The report records source and accepted-file SHA-256 hashes, counts, and rejection reasons. These generic checks are starting points; high-stakes or domain-specific tasks should supply independently reviewed ground-truth labels and stronger task-specific verification before training.
+Unsupported verifier names fail closed. Regular-expression verification is deliberately excluded from this built-in set so untrusted patterns cannot trigger pathological backtracking. No dataset-supplied code is executed.
+
+Each accepted record carries a `verification` marker with the passing verifier and SHA-256 digest of its reference. The report records source and accepted-file SHA-256 hashes, counts, and rejection reasons. The trainer requires these markers and rejects raw, unfiltered JSONL. These generic checks are starting points; high-stakes or domain-specific tasks should use independently reviewed ground-truth labels and stronger task-specific verification before training.
+
+The input, accepted-output, and report paths must be distinct; the filter refuses path collisions rather than overwriting its source.
 
 ## 3. Train a local student with LoRA
 
@@ -50,15 +53,14 @@ mingforge distill train-lora \
   --epochs 1 --eval-fraction 0.1
 ```
 
-The base model weights are frozen; only LoRA adapter parameters are trainable. The output contains `adapter/` and `training-manifest.json`. The manifest records the base-model identifier, dataset hash, adapter settings, split counts and held-out loss metrics. The model checkpoint itself is not copied into the repository.
+The base model weights are frozen; only LoRA adapter parameters are trainable. The output contains `adapter/` and `training-manifest.json`. The manifest records the base-model identifier, available base config hash, dataset hash, adapter settings, split counts and held-out loss metrics. The model checkpoint itself is not copied into the repository.
 
-The trainer uses a deterministic held-out split and reports evaluation loss. Loss is not proof of task competence: run the task's verifier on held-out prompts and compare the student against the teacher and ground truth before promoting an adapter.
+The trainer uses a deterministic held-out split and reports evaluation loss. Loss is not proof of task competence: run the task's verifier on held-out prompts and compare the student against the teacher and ground truth before promoting an adapter. The current trainer does not yet perform that generated-output evaluation automatically.
 
 ## 4. Resource and provenance limits
 
 - This path is for a student that fits the available local hardware. It does not make a multi-terabyte teacher checkpoint fit in memory.
 - LoRA reduces trainable parameters; the student base checkpoint still has to be loaded.
 - No automatic full fine-tuning, RL, DPO, image-model training, model-code execution, or teacher API billing is enabled.
-- Record the exact student checkpoint revision and license alongside the training manifest for release-grade reproducibility.
+- Record the exact student checkpoint revision and license alongside the training manifest for release-grade reproducibility. The config hash alone is not a complete hash of all model weights.
 - Do not mix adapter weights with base-model weights. Load an adapter only with its compatible base checkpoint.
-
