@@ -55,3 +55,13 @@ def test_flux_fill_is_a_distinct_inpainting_model():
     result = validate_selection("flux-fill-dev", "inpaint", "ComfyUI", "BF16")
     assert result["valid_candidate"] is False
     assert result["license_acknowledgment_required"] is True
+
+
+def test_flux_kontext_can_be_enabled_after_explicit_license_acknowledgment():
+    result = validate_selection(
+        "flux-kontext-dev", "img2img", "Diffusers", "FP8",
+        license_acknowledged=True,
+    )
+    assert result["valid_candidate"] is True
+    assert result["license_acknowledged"] is True
+    assert not any("license acknowledgment" in item for item in result["violations"])
