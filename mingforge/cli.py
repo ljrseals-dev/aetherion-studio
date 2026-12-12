@@ -61,6 +61,7 @@ def main():
     mf.add_argument("--exclude",action="append",dest="ignore_patterns",help="Skip matching paths; repeatable")
     mf.add_argument("--local-files-only",action="store_true")
     mf.add_argument("--force-download",action="store_true")
+    mf.add_argument("--accept-license",action="store_true",help="Acknowledge the model license when required")
     ms=model_sub.add_parser("search",help="Search recently updated Hugging Face image-model weights")
     ms.add_argument("--query",help="Optional Hub search term")
     ms.add_argument("--days",type=int,default=30)
@@ -68,6 +69,7 @@ def main():
     mstart=model_sub.add_parser("download",help="Start a controllable background model download")
     mstart.add_argument("model_id")
     mstart.add_argument("--revision")
+    mstart.add_argument("--accept-license",action="store_true",help="Acknowledge the model license when required")
     mstart.add_argument("--include", action="append", dest="allow_patterns", help="Restrict downloaded paths; repeatable")
     mstart.add_argument("--exclude", action="append", dest="ignore_patterns", help="Skip matching paths; repeatable")
     model_sub.add_parser("jobs",help="List model download jobs")
@@ -128,13 +130,15 @@ def main():
     elif a.cmd=="models" and a.models_cmd=="fetch":
         print(json.dumps(fetch_model(a.model_id,revision=a.revision,cache_dir=a.cache_dir,
                                      allow_patterns=a.allow_patterns,ignore_patterns=a.ignore_patterns,
-                                     local_files_only=a.local_files_only,force_download=a.force_download),indent=2))
+                                     local_files_only=a.local_files_only,force_download=a.force_download,
+                                     license_acknowledged=a.accept_license),indent=2))
     elif a.cmd=="models" and a.models_cmd=="search":
         print(json.dumps(search_updated_models(a.query,days=a.days,limit=a.limit),indent=2))
     elif a.cmd=="models" and a.models_cmd=="download":
         print(json.dumps(start_download(a.model_id, revision=a.revision,
                                          allow_patterns=a.allow_patterns,
-                                         ignore_patterns=a.ignore_patterns), indent=2))
+                                         ignore_patterns=a.ignore_patterns,
+                                         license_acknowledged=a.accept_license), indent=2))
     elif a.cmd=="models" and a.models_cmd=="jobs":
         print(json.dumps(list_download_jobs(),indent=2))
     elif a.cmd=="models" and a.models_cmd=="status":
