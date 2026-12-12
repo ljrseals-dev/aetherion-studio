@@ -1,5 +1,3 @@
-import json
-import subprocess
 from pathlib import Path
 
 from mingforge.hardware import hardware_report
@@ -47,17 +45,17 @@ def test_ming_adapter_forwards_device_and_memory_options(tmp_path, monkeypatch):
     repo.mkdir()
     infer = repo / "infer.py"
     infer.write_text(
-        "import argparse\\nfrom pathlib import Path\\n"
-        "p=argparse.ArgumentParser()\\n"
-        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\\n"
-        "p.add_argument('--prompt'); p.add_argument('--input-image'); p.add_argument('--num-layers',type=int,default=1)\\n"
-        "p.add_argument('--output-dir',required=True); p.add_argument('--width',type=int); p.add_argument('--height',type=int)\\n"
-        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\\n"
-        "p.add_argument('--attn-implementation'); p.add_argument('--resolution',type=int); p.add_argument('--revision')\\n"
+        "import argparse\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser()\n"
+        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\n"
+        "p.add_argument('--prompt'); p.add_argument('--input-image'); p.add_argument('--num-layers',type=int,default=1)\n"
+        "p.add_argument('--output-dir',required=True); p.add_argument('--width',type=int); p.add_argument('--height',type=int)\n"
+        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\n"
+        "p.add_argument('--attn-implementation'); p.add_argument('--resolution',type=int); p.add_argument('--revision')\n"
         "p.add_argument('--local-files-only',action='store_true'); p.add_argument('--device'); "
-        "p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\\n"
-        "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\\n"
-        "from PIL import Image\\nImage.new('RGBA',(a.width or 32,a.height or 32)).save(out/'result.png')\\n"
+        "p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\n"
+        "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
+        "from PIL import Image\nImage.new('RGBA',(a.width or 32,a.height or 32)).save(out/'result.png')\n"
     )
     result = MingCLI(repo).generate(
         "test", tmp_path / "out", width=64, height=64,
