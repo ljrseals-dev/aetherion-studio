@@ -42,6 +42,8 @@ def test_filter_preserves_verification_provenance_and_hashes(tmp_path):
     accepted = json.loads(output.read_text(encoding="utf-8"))
     assert accepted["verification"]["status"] == "passed"
     assert accepted["verification"]["verifier"] == "exact_match"
+    assert accepted["verifier"] == "exact_match"
+    assert accepted["reference"] == "4"
     assert len(accepted["verification"]["reference_sha256"]) == 64
     assert report["source_sha256"]
     assert report["accepted_sha256"]
@@ -73,3 +75,18 @@ def test_split_is_deterministic_and_keeps_both_sets():
     assert eval_a == eval_b
     assert len(train_a) == 8
     assert len(eval_a) == 2
+
+
+
+def test_verified_loader_rejects_tampered_reference(tmp_path):
+    dataset = tmp_path / "tampered.jsonl"
+    dataset.write_text(json.dumps({
+        "prompt": "2+2?", "completion": "4", "reference": "5",
+        "verifier": "exact_match",
+        "verification": {
+            "status": "passed", "verifier": "exact_match",
+            "reference_sha256": "0" * 64,
+        },
+    }) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="verification provenance"):
+        load_verified_records(dataset)
