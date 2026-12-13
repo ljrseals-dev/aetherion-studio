@@ -182,7 +182,7 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
     try:
         import torch
         from peft import LoraConfig, TaskType, get_peft_model
-        from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments
+        from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments, DataCollatorForSeq2Seq
     except ImportError as exc:
         raise RuntimeError('Install the optional training dependencies with: pip install -e ".[distill]"') from exc
 
@@ -206,10 +206,6 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
         labels = ([-100] * min(len(prompt_ids), len(input_ids))
                   + completion_ids)[:len(input_ids)]
         attention_mask = [1] * len(input_ids)
-        padding = max_length - len(input_ids)
-        input_ids += [tokenizer.pad_token_id] * padding
-        attention_mask += [0] * padding
-        labels += [-100] * padding
         return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
 
     class EncodedDataset(torch.utils.data.Dataset):
@@ -218,8 +214,8 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
         def __len__(self) -> int:
             return len(self.items)
         def __getitem__(self, index: int) -> dict[str, Any]:
-            return {key: torch.tensor(value, dtype=torch.long)
-                    for key, value in self.items[index].items()}
+            # Batch collation pads only to the longest sequence in this batch.
+            return self.items[index]
 
     model = AutoModelForCausalLM.from_pretrained(
         base_model, local_files_only=True, trust_remote_code=False
@@ -245,10 +241,16 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
         seed=seed,
         remove_unused_columns=False,
     )
+    collator = DataCollatorForSeq2Seq(
+        tokenizer=tokenizer, model=model, padding=True,
+        pad_to_multiple_of=8 if torch.cuda.is_available() else None,
+        label_pad_token_id=-100, return_tensors="pt",
+    )
     trainer = Trainer(
         model=model, args=args,
         train_dataset=EncodedDataset(train_records),
         eval_dataset=EncodedDataset(eval_records),
+        data_collator=collator,
     )
     trainer.train()
     metrics = trainer.evaluate()
