@@ -63,11 +63,11 @@ The trainer uses a deterministic held-out split and reports evaluation loss. Los
 After training, run the student on the held-out portion of the same deterministic split. The filter output retains the reference answer and verifier identity, and the loader checks the reference digest before training or evaluation.
 
 ```bash
-mingforge distill evaluate-lora \\
-  --base-model /models/student-instruct \\
-  --adapter artifacts/student-lora/adapter \\
-  --dataset data/verified-trajectories.jsonl \\
-  --eval-fraction 0.1 --seed 42 \\
+mingforge distill evaluate-lora \
+  --base-model /models/student-instruct \
+  --adapter artifacts/student-lora/adapter \
+  --dataset data/verified-trajectories.jsonl \
+  --eval-fraction 0.1 --seed 42 \
   --out artifacts/distillation/held-out-evaluation.json
 ```
 
