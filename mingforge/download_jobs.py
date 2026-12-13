@@ -71,7 +71,7 @@ def start_download(model_id: str, *, revision: str | None = None,
         raise PermissionError(f"Model {model_id!r} requires explicit license acknowledgment")
     job_id = uuid.uuid4().hex
     root, metadata = _job_paths(job_id, jobs_dir)
-    cache_dir = DEFAULT_CACHE / "hub"
+    cache_dir = DEFAULT_CACHE
     log_path = root / "download.log"
     record = {
         "job_id": job_id, "model_id": model_id, "revision": revision,
