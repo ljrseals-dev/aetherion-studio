@@ -31,7 +31,6 @@ def package_layer_outputs(files: list[Path], output_dir: str | Path) -> dict:
             image = opened.convert("RGBA")
             image.save(target, optimize=False)
             alpha_histogram = image.getchannel("A").histogram()
-            opaque_or_transparent = alpha_histogram[0] + alpha_histogram[255]
             has_transparency = alpha_histogram[255] != image.width * image.height
             nonzero_alpha = image.width * image.height - alpha_histogram[0]
             layers.append({
