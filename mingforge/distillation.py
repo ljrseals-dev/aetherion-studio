@@ -76,7 +76,8 @@ def filter_trajectories(input_path: str | Path, output_path: str | Path,
                 continue
             passed, reason = verify_trajectory(record)
             if passed:
-                clean = {key: record[key] for key in ("id", "prompt", "completion")}
+                clean = {key: record[key] for key in ("id", "prompt", "completion", "reference") if key in record}
+                clean["verifier"] = record["verifier"]
                 clean["id"] = str(clean.get("id") or f"line-{line_number}")
                 clean["verification"] = {
                     "status": "passed",
@@ -138,6 +139,10 @@ def load_verified_records(dataset_path: str | Path) -> list[dict[str, Any]]:
                 or not isinstance(verification.get("reference_sha256"), str)
                 or len(verification["reference_sha256"]) != 64
                 or not _is_sha256(verification["reference_sha256"])
+                or verification["reference_sha256"] != hashlib.sha256(
+                    str(record.get("reference", "")).encode("utf-8")
+                ).hexdigest()
+                or verification.get("verifier") != record.get("verifier")
             ):
                 raise ValueError(f"record at line {line_number} lacks valid verification provenance")
             records.append(record)
@@ -268,9 +273,102 @@ def train_lora(base_model: str, dataset_path: str | Path, output_dir: str | Path
         "training": {"epochs": epochs, "learning_rate": learning_rate,
                      "max_length": max_length, "batch_size": batch_size, "seed": seed},
         "held_out_metrics": metrics,
-        "evaluation_note": "Held-out loss only; task quality requires a task-specific verifier.",
+        "evaluation_note": "Held-out loss only; run evaluate-lora for generated-output task verification.",
     }
     (destination / "training-manifest.json").write_text(
         json.dumps(result, indent=2, default=str) + "\n", encoding="utf-8"
     )
     return result
+
+
+def evaluate_lora(base_model: str, adapter_dir: str | Path,
+                  dataset_path: str | Path, output_path: str | Path,
+                  *, eval_fraction: float = 0.1, seed: int = 42,
+                  max_new_tokens: int = 256, max_examples: int | None = None) -> dict[str, Any]:
+    """Generate held-out student answers and score them with each record's verifier."""
+    if max_new_tokens < 1:
+        raise ValueError("max_new_tokens must be positive")
+    if max_examples is not None and max_examples < 1:
+        raise ValueError("max_examples must be positive")
+    records = load_verified_records(dataset_path)
+    _, held_out = split_records(records, eval_fraction, seed)
+    if max_examples is not None:
+        held_out = held_out[:max_examples]
+    try:
+        import torch
+        from peft import PeftModel
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+    except ImportError as exc:
+        raise RuntimeError('Install the optional training dependencies with: pip install -e ".[distill]"') from exc
+
+    tokenizer = AutoTokenizer.from_pretrained(
+        base_model, local_files_only=True, trust_remote_code=False
+    )
+    model = AutoModelForCausalLM.from_pretrained(
+        base_model, local_files_only=True, trust_remote_code=False
+    )
+    model = PeftModel.from_pretrained(
+        model, str(adapter_dir), local_files_only=True
+    )
+    model.eval()
+    device = next(model.parameters()).device
+    results: list[dict[str, Any]] = []
+    totals: dict[str, dict[str, int]] = {}
+    for record in held_out:
+        inputs = tokenizer(
+            record["prompt"], return_tensors="pt",
+            truncation=True, max_length=2048,
+        )
+        inputs = {key: value.to(device) for key, value in inputs.items()}
+        with torch.inference_mode():
+            generated = model.generate(
+                **inputs, max_new_tokens=max_new_tokens,
+                do_sample=False,
+                pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
+                eos_token_id=tokenizer.eos_token_id,
+            )
+        completion = tokenizer.decode(
+            generated[0, inputs["input_ids"].shape[1]:],
+            skip_special_tokens=True,
+        ).strip()
+        candidate = {
+            "prompt": record["prompt"],
+            "completion": completion,
+            "verifier": record["verifier"],
+            "reference": record.get("reference", ""),
+        }
+        passed, reason = verify_trajectory(candidate)
+        verifier = record["verifier"]
+        bucket = totals.setdefault(verifier, {"passed": 0, "failed": 0})
+        bucket["passed" if passed else "failed"] += 1
+        results.append({
+            "id": record.get("id"),
+            "verifier": verifier,
+            "passed": passed,
+            "reason": reason,
+            "completion": completion,
+            "reference_sha256": record["verification"]["reference_sha256"],
+        })
+    total = len(results)
+    passed_count = sum(1 for item in results if item["passed"])
+    report = {
+        "schema_version": 1,
+        "evaluation": "held_out_generated_output",
+        "base_model": base_model,
+        "adapter_dir": str(adapter_dir),
+        "dataset_sha256": _sha256(Path(dataset_path)),
+        "seed": seed,
+        "eval_fraction": eval_fraction,
+        "max_new_tokens": max_new_tokens,
+        "examples_evaluated": total,
+        "passed": passed_count,
+        "failed": total - passed_count,
+        "pass_rate": passed_count / total if total else 0.0,
+        "by_verifier": totals,
+        "results": results,
+        "warning": "A deterministic verifier measures only its encoded criterion; review held-out coverage and verifier quality before promotion.",
+    }
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+    return report
