@@ -127,8 +127,8 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
     if action not in states:
         raise ValueError(f"Unsupported download action: {action}")
 
-    # Stop preserves the isolated cache; resume after stop starts a new worker
-    # against that same cache so already-completed blobs can be reused.
+    # Stop preserves the shared Hugging Face cache; resume starts a new worker
+    # against the same content-addressed cache, including blobs fetched elsewhere.
     if action == "resume" and record.get("state") == "stopped":
         previous_pid = record.get("pid")
         if isinstance(previous_pid, int):
