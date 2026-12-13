@@ -11,13 +11,13 @@ from mingforge.schemas import PipelineWeights
 def _measure(callable_, repeats: int) -> dict:
     durations, peak_python_bytes = [], 0
     for _ in range(repeats):
-        tracemalloc.start()
         started = time.perf_counter()
         callable_()
         durations.append(time.perf_counter() - started)
-        _, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-        peak_python_bytes = max(peak_python_bytes, peak)
+    tracemalloc.start()
+    callable_()
+    _, peak_python_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
     return {"median_seconds": statistics.median(durations),
             "min_seconds": min(durations), "max_seconds": max(durations),
             "peak_traced_python_bytes": peak_python_bytes, "repeats": repeats}
