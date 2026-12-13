@@ -48,6 +48,7 @@ def test_job_status_reads_record(tmp_path):
 def test_cancel_preserves_shared_model_cache_after_worker_exit(tmp_path, monkeypatch):
     job_id = "b" * 32
     root, metadata = download_jobs._job_paths(job_id, tmp_path)
+    root.mkdir(parents=True, exist_ok=True)
     cache = tmp_path / "shared-model-cache"
     cache.mkdir(parents=True)
     (cache / "partial").write_text("partial")
