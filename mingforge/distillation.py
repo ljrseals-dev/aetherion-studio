@@ -78,6 +78,9 @@ def filter_trajectories(input_path: str | Path, output_path: str | Path,
             if passed:
                 clean = {key: record[key] for key in ("id", "prompt", "completion")}
                 clean["id"] = str(clean.get("id") or f"line-{line_number}")
+                clean["verifier"] = record["verifier"]
+                if "reference" in record:
+                    clean["reference"] = record["reference"]
                 clean["verification"] = {
                     "status": "passed",
                     "verifier": record["verifier"],
@@ -138,6 +141,10 @@ def load_verified_records(dataset_path: str | Path) -> list[dict[str, Any]]:
                 or not isinstance(verification.get("reference_sha256"), str)
                 or len(verification["reference_sha256"]) != 64
                 or not _is_sha256(verification["reference_sha256"])
+                or verification.get("verifier") != record.get("verifier")
+                or verification["reference_sha256"] != hashlib.sha256(
+                    str(record.get("reference", "")).encode("utf-8")
+                ).hexdigest()
             ):
                 raise ValueError(f"record at line {line_number} lacks valid verification provenance")
             records.append(record)
