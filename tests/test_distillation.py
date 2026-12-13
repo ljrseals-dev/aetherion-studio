@@ -87,7 +87,7 @@ def test_training_loader_rejects_tampered_reference(tmp_path):
             "status": "passed", "verifier": "exact_match",
             "reference_sha256": "0" * 64,
         },
-    }) + "\\n", encoding="utf-8")
+    }) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="verification provenance"):
         load_verified_records(dataset)
 
@@ -97,7 +97,7 @@ def test_filter_retains_ground_truth_for_held_out_scoring(tmp_path):
     source.write_text(json.dumps({
         "prompt": "2+2?", "completion": "4", "reference": "4",
         "verifier": "exact_match",
-    }) + "\\n", encoding="utf-8")
+    }) + "\n", encoding="utf-8")
     output = tmp_path / "verified.jsonl"
     filter_trajectories(source, output)
     item = json.loads(output.read_text(encoding="utf-8"))
