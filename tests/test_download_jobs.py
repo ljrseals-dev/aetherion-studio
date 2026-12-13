@@ -56,6 +56,7 @@ def test_start_download_records_job_and_uses_worker_module(tmp_path, monkeypatch
     assert captured["command"][captured["command"].index("--exclude") + 1] == "*.bin"
     assert record["allow_patterns"] == ["*.safetensors"]
     assert record["ignore_patterns"] == ["*.bin"]
+    assert record["cache_dir"].endswith("models/hub")
     assert Path(record["log_path"]).is_file()
 
 
@@ -85,7 +86,7 @@ def test_control_download_sends_expected_signal_and_persists_state(
     assert jobs.get_download_job(job_id, jobs_dir=tmp_path)["state"] == expected
 
 
-def test_resume_restarts_a_stopped_job_using_its_isolated_cache(tmp_path, monkeypatch):
+def test_resume_restarts_a_stopped_job_using_shared_cache(tmp_path, monkeypatch):
     job_id, _, _ = _record(tmp_path, state="stopped")
     monkeypatch.setattr(jobs.os, "kill", lambda pid, sent: (_ for _ in ()).throw(ProcessLookupError()))
     monkeypatch.setattr(
@@ -95,10 +96,10 @@ def test_resume_restarts_a_stopped_job_using_its_isolated_cache(tmp_path, monkey
     result = jobs.control_download(job_id, "resume", jobs_dir=tmp_path)
     assert result["pid"] == 5678
     assert result["state"] == "running"
-    assert result["cache_dir"].endswith("hub-cache")
+    assert result["cache_dir"].endswith("hub")
 
 
-def test_cancel_removes_only_its_cache_after_process_exit(tmp_path, monkeypatch):
+def test_cancel_preserves_shared_cache_after_process_exit(tmp_path, monkeypatch):
     job_id, root, record = _record(tmp_path)
     calls = []
 
@@ -111,7 +112,7 @@ def test_cancel_removes_only_its_cache_after_process_exit(tmp_path, monkeypatch)
     result = jobs.control_download(job_id, "cancel", jobs_dir=tmp_path)
     assert result["state"] == "cancelled"
     assert signal.SIGTERM in calls
-    assert not Path(record["cache_dir"]).exists()
+    assert Path(record["cache_dir"]).exists()
     assert (root / "job.json").exists()
 
 
