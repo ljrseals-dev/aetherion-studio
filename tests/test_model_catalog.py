@@ -45,10 +45,10 @@ def test_job_status_reads_record(tmp_path):
     assert result["state"] == "completed"
 
 
-def test_cancel_removes_only_job_cache_after_worker_exit(tmp_path, monkeypatch):
+def test_cancel_preserves_shared_model_cache_after_worker_exit(tmp_path, monkeypatch):
     job_id = "b" * 32
     root, metadata = download_jobs._job_paths(job_id, tmp_path)
-    cache = root / "hub-cache"
+    cache = tmp_path / "shared-model-cache"
     cache.mkdir(parents=True)
     (cache / "partial").write_text("partial")
     metadata.write_text(json.dumps({
@@ -61,7 +61,8 @@ def test_cancel_removes_only_job_cache_after_worker_exit(tmp_path, monkeypatch):
     monkeypatch.setattr(download_jobs.os, "kill", fake_kill)
     result = download_jobs.control_download(job_id, "cancel", jobs_dir=tmp_path)
     assert result["state"] == "cancelled"
-    assert not cache.exists()
+    assert cache.exists()
+    assert (cache / "partial").read_text() == "partial"
 
 
 

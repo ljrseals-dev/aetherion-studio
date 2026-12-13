@@ -85,11 +85,11 @@ mingforge models cancel <job-id>
 ```
 
 - **Pause** suspends the worker process; **resume** continues it.
-- **Stop** terminates the current transfer but retains the job-specific cache. Resume restarts the worker and can reuse completed Hub cache objects.
-- **Cancel** terminates the transfer and removes only that job's isolated cache after the worker exits. It does not delete other jobs' caches or files in a user-supplied shared cache.
+- **Stop** terminates the current transfer but retains its metadata and the shared Hugging Face cache. Resume restarts the worker against that same content-addressed cache.
+- **Cancel** terminates the transfer but preserves the shared model cache. This is intentional: foreground fetches and other background jobs may reference the same model blobs; deleting a per-job cache would duplicate storage and bandwidth, while deleting a shared cache could corrupt another active workflow.
 - Controls require POSIX process signals (Linux/macOS). On Windows, use synchronous `models fetch`.
 - Status is lifecycle-based. Hugging Face's snapshot downloader does not expose a stable byte-progress callback through this wrapper, so the CLI does not invent a percentage.
-- Each job records its model ID, requested/resolved revision, include/exclude filters, process ID, state, snapshot path and log path.
+- Each job records its model ID, requested/resolved revision, include/exclude filters, process ID, state, snapshot path and log path. All jobs use the same default Hugging Face cache as synchronous model fetches, allowing the Hub's content-addressed blobs and file locks to deduplicate repeated downloads.
 - Managed downloads accept repeatable `--include` and `--exclude` file patterns, like synchronous fetch.
 
 ## Search for newly updated weights

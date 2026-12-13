@@ -350,3 +350,8 @@ mingforge distill train-lora --base-model /models/student-instruct \
 ```
 
 The trainer loads local checkpoints only and disables remote model code. It writes adapter weights and a training manifest with dataset hash, LoRA configuration and held-out loss. Held-out task verification remains necessary before promotion. See [docs/DISTILLATION.md](docs/DISTILLATION.md) for the data schema, verifier behavior, limitations and full workflow.
+
+
+## Performance engineering
+
+A reproducible workload suite covers procedural rendering at multiple resolutions and layer packaging at 4/8 full-resolution layers. The optimized renderer uses vectorized pixel operations; layer packaging bounds hashing memory; model downloads reuse the shared Hugging Face cache; and LoRA training dynamically pads per batch. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for scope, limitations and benchmark methodology. CI uploads benchmark reports for trend comparison. No universal 100x or 99.9% reduction is claimed without controlled hardware-specific measurements.
