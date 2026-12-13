@@ -55,9 +55,27 @@ mingforge distill train-lora \
 
 The base model weights are frozen; only LoRA adapter parameters are trainable. The output contains `adapter/` and `training-manifest.json`. The manifest records the base-model identifier, available base config hash, dataset hash, adapter settings, split counts and held-out loss metrics. The model checkpoint itself is not copied into the repository.
 
-The trainer uses a deterministic held-out split and reports evaluation loss. Loss is not proof of task competence: run the task's verifier on held-out prompts and compare the student against the teacher and ground truth before promoting an adapter. The current trainer does not yet perform that generated-output evaluation automatically.
+The trainer uses a deterministic held-out split and reports evaluation loss. Loss is not proof of task competence: run the task's verifier on held-out prompts and compare the student against the teacher and ground truth before promoting an adapter. Use the separate `evaluate-lora` command below to score generated answers.
 
-## 4. Resource and provenance limits
+
+## 4. Generated-output held-out evaluation
+
+After training, run the student on the held-out portion of the same deterministic split. The filter output retains the reference answer and verifier identity, and the loader checks the reference digest before training or evaluation.
+
+```bash
+mingforge distill evaluate-lora \\
+  --base-model /models/student-instruct \\
+  --adapter artifacts/student-lora/adapter \\
+  --dataset data/verified-trajectories.jsonl \\
+  --eval-fraction 0.1 --seed 42 \\
+  --out artifacts/distillation/held-out-evaluation.json
+```
+
+Generation is deterministic (greedy decoding). The report includes each generated answer, verifier result, aggregate pass rate, per-verifier counts, and the dataset hash. The evaluation uses the same `eval_fraction` and `seed` as training so it selects the same held-out records. Do not change either between training and evaluation. The evaluator does not train on or update the adapter.
+
+For a valid comparison, keep a separate untouched test set for final reporting; repeatedly tuning against the held-out split can overfit decisions to it. These built-in verifiers measure only their defined criterion and are not a substitute for expert review or broader task benchmarks.
+
+## 5. Resource and provenance limits
 
 - This path is for a student that fits the available local hardware. It does not make a multi-terabyte teacher checkpoint fit in memory.
 - LoRA reduces trainable parameters; the student base checkpoint still has to be loaded.
