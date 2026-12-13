@@ -15,7 +15,7 @@ from .export import export_openraster
 from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updated_models
 from .download_jobs import start_download, list_download_jobs, get_download_job, control_download
 from .capabilities import list_capabilities, assess_hardware
-from .distillation import filter_trajectories, train_lora
+from .distillation import evaluate_lora, filter_trajectories, train_lora
 
 def main():
     p=argparse.ArgumentParser(prog="mingforge",description="Aetherion visual design studio, Ming inference and local model training")
@@ -62,6 +62,11 @@ def main():
     dt.add_argument("--max-length",type=int,default=1024); dt.add_argument("--batch-size",type=int,default=1)
     dt.add_argument("--eval-fraction",type=float,default=0.1); dt.add_argument("--seed",type=int,default=42)
     dt.add_argument("--target-modules",default="q_proj,v_proj",help="Comma-separated module names; verify these exist in the student architecture")
+    de=distill_sub.add_parser("evaluate-lora",help="Generate and verify held-out answers from a trained LoRA adapter")
+    de.add_argument("--base-model",required=True); de.add_argument("--adapter",required=True)
+    de.add_argument("--dataset",required=True); de.add_argument("--out",default="artifacts/distillation/held-out-evaluation.json")
+    de.add_argument("--eval-fraction",type=float,default=0.1); de.add_argument("--seed",type=int,default=42)
+    de.add_argument("--max-new-tokens",type=int,default=256); de.add_argument("--max-examples",type=int)
     models=sub.add_parser("models",help="List, fetch and discover Aetherion model weights")
     model_sub=models.add_subparsers(dest="models_cmd",required=True)
     model_sub.add_parser("list",help="List registered models and license notes")
@@ -93,6 +98,10 @@ def main():
                            epochs=a.epochs,learning_rate=a.learning_rate,max_length=a.max_length,
                            batch_size=a.batch_size,eval_fraction=a.eval_fraction,seed=a.seed,
                            target_modules=tuple(x.strip() for x in a.target_modules.split(",") if x.strip()))
+        print(json.dumps(result,indent=2,default=str))
+    elif a.cmd=="distill" and a.distill_cmd=="evaluate-lora":
+        result=evaluate_lora(a.base_model,a.adapter,a.dataset,a.out,eval_fraction=a.eval_fraction,
+                             seed=a.seed,max_new_tokens=a.max_new_tokens,max_examples=a.max_examples)
         print(json.dumps(result,indent=2,default=str))
     elif a.cmd=="demo":
         spec,trace=SimulatedOfflineLLM().generate_design(a.prompt)
