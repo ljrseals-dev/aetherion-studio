@@ -10,7 +10,7 @@ from mingforge import download_jobs as jobs
 def _record(tmp_path: Path, state="running", pid=1234):
     job_id = "a" * 32
     root, metadata = jobs._job_paths(job_id, tmp_path)
-    cache = root / "hub-cache"
+    cache = tmp_path / "shared-model-cache"
     cache.mkdir(parents=True)
     record = {
         "job_id": job_id, "model_id": "ming-design", "revision": None,
@@ -56,7 +56,7 @@ def test_start_download_records_job_and_uses_worker_module(tmp_path, monkeypatch
     assert captured["command"][captured["command"].index("--exclude") + 1] == "*.bin"
     assert record["allow_patterns"] == ["*.safetensors"]
     assert record["ignore_patterns"] == ["*.bin"]
-    assert record["cache_dir"].endswith("models/hub")
+    assert record["cache_dir"].endswith("models")
     assert Path(record["log_path"]).is_file()
 
 
@@ -96,7 +96,7 @@ def test_resume_restarts_a_stopped_job_using_shared_cache(tmp_path, monkeypatch)
     result = jobs.control_download(job_id, "resume", jobs_dir=tmp_path)
     assert result["pid"] == 5678
     assert result["state"] == "running"
-    assert result["cache_dir"].endswith("hub")
+    assert result["cache_dir"].endswith("models")
 
 
 def test_cancel_preserves_shared_cache_after_process_exit(tmp_path, monkeypatch):
