@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -72,7 +71,7 @@ def start_download(model_id: str, *, revision: str | None = None,
         raise PermissionError(f"Model {model_id!r} requires explicit license acknowledgment")
     job_id = uuid.uuid4().hex
     root, metadata = _job_paths(job_id, jobs_dir)
-    cache_dir = root / "hub-cache"
+    cache_dir = DEFAULT_CACHE
     log_path = root / "download.log"
     record = {
         "job_id": job_id, "model_id": model_id, "revision": revision,
@@ -128,8 +127,8 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
     if action not in states:
         raise ValueError(f"Unsupported download action: {action}")
 
-    # Stop preserves the isolated cache; resume after stop starts a new worker
-    # against that same cache so already-completed blobs can be reused.
+    # Stop preserves the shared Hugging Face cache; resume starts a new worker
+    # against the same content-addressed cache, including blobs fetched elsewhere.
     if action == "resume" and record.get("state") == "stopped":
         previous_pid = record.get("pid")
         if isinstance(previous_pid, int):
@@ -164,8 +163,7 @@ def control_download(job_id: str, action: str, *, jobs_dir: Path = JOBS_DIR) -> 
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:
-                if action == "cancel":
-                    shutil.rmtree(record["cache_dir"], ignore_errors=True)
+                # The shared content-addressed model cache may be used by other jobs.
                 break
             time.sleep(0.1)
     return record
