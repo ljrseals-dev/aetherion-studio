@@ -10,7 +10,7 @@ from mingforge import download_jobs as jobs
 def _record(tmp_path: Path, state="running", pid=1234):
     job_id = "a" * 32
     root, metadata = jobs._job_paths(job_id, tmp_path)
-    cache = tmp_path / "shared-model-cache"
+    cache = tmp_path / "models"
     cache.mkdir(parents=True)
     record = {
         "job_id": job_id, "model_id": "ming-design", "revision": None,
