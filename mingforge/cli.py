@@ -6,6 +6,7 @@ from .schemas import PipelineWeights
 from .renderer import render
 from .optimizer import search
 from .ming_adapter import MingCLI, TEXT_MODEL, LAYER_MODEL
+from .ideogram_adapter import IdeogramCLI
 from .layer_package import package_layer_outputs
 from .llama_wrapper import LlamaDesignClient, LlamaConfig
 from .studio import init_project, save_brief, save_plan
@@ -31,6 +32,15 @@ def main():
     mg.add_argument("--steps",type=int,default=12); mg.add_argument("--cfg",type=float,default=1.0); mg.add_argument("--seed",type=int,default=42)
     mg.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
     mg.add_argument("--revision"); mg.add_argument("--offline",action="store_true"); mg.add_argument("--out",default="artifacts/ming-generation")
+    ig=sub.add_parser("ideogram-generate",help="Generate or edit with the optional Ideogram 4.6 Dev backend")
+    ig.add_argument("--ideogram-repo",required=True,help="Trusted checkout of ideogram-oss/ideogram4.6")
+    ig.add_argument("--prompt",required=True); ig.add_argument("--out",default="artifacts/ideogram-generation.png")
+    ig.add_argument("--width",type=int,default=1024); ig.add_argument("--height",type=int,default=1024)
+    ig.add_argument("--seed",type=int,default=0); ig.add_argument("--precision",choices=("bf16","fp8","nf4"),default="bf16")
+    ig.add_argument("--reference-image",action="append",dest="reference_images",help="Reference image for editing; repeatable")
+    ig.add_argument("--device",help="Torch device, e.g. cuda, mps or cpu")
+    ig.add_argument("--offline",action="store_true"); ig.add_argument("--magic-prompt",action="store_true")
+    ig.add_argument("--accept-license",action="store_true",help="Confirm review of the Ideogram 4.6 Non-Commercial model agreement")
     md=sub.add_parser("decompose",help="Run actual Ming-Image-0.2-Design-Layer inference on an input image")
     md.add_argument("--ming-repo",required=False); md.add_argument("--model",default=LAYER_MODEL)
     md.add_argument("--input-image",required=True); md.add_argument("--prompt"); md.add_argument("--num-layers",type=int)
@@ -124,6 +134,14 @@ def main():
         result=runner.generate(a.prompt,a.out,model=a.model,width=a.width,height=a.height,steps=a.steps,cfg=a.cfg,seed=a.seed,
                                attention=a.attention,offline=a.offline,revision=a.revision)
         print(json.dumps({"task":result.task,"files":[str(x) for x in result.files],"elapsed_seconds":result.elapsed_seconds,"command":result.command},indent=2))
+    elif a.cmd=="ideogram-generate":
+        result=IdeogramCLI(a.ideogram_repo).generate(
+            a.prompt,a.out,width=a.width,height=a.height,seed=a.seed,precision=a.precision,
+            reference_images=a.reference_images,device=a.device,magic_prompt=a.magic_prompt,
+            offline=a.offline,accept_license=a.accept_license)
+        print(json.dumps({"backend":"ideogram-46-dev","task":"image-editing" if a.reference_images else "text-to-image",
+                          "output":str(result.output),"elapsed_seconds":result.elapsed_seconds,
+                          "command":result.command},indent=2))
     elif a.cmd=="decompose":
         runner=MingCLI(a.ming_repo)
         result=runner.decompose(a.input_image,a.out,prompt=a.prompt,num_layers=a.num_layers,model=a.model,
