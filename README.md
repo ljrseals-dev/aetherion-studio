@@ -162,6 +162,49 @@ aetherion generate \
 
 Offline mode requests local-files-only behavior. It does not download missing files; the complete checkpoint must already be present locally or in the relevant cache.
 
+## Choose Ideogram 4.6 Dev as an alternate image backend
+
+Ideogram 4.6 Dev is an additional generation and reference-editing option.
+It does not replace the existing Ming generation or layer-decomposition paths.
+Aetherion provides BF16, FP8 and NF4 catalog entries; the end user selects the
+backend and precision explicitly.
+
+Review and accept the gated [Ideogram model agreement](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev),
+then fetch the chosen catalog variant:
+
+```bash
+python -m pip install -e ".[models]"
+mingforge models fetch ideogram-46-dev-fp8 --accept-license
+```
+
+Clone and install the official inference code in its own compatible environment:
+
+```bash
+git clone https://github.com/ideogram-oss/ideogram4.6
+# Install PyTorch/torchvision for the target CUDA, ROCm, Apple Silicon or CPU device first.
+python -m pip install -e ./ideogram4.6
+```
+
+Generate with the explicit Ideogram choice:
+
+```bash
+mingforge ideogram-generate \\
+  --ideogram-repo /path/to/ideogram4.6 \\
+  --precision fp8 --accept-license \\
+  --prompt "A picturesque alpine lake beneath snow-capped peaks" \\
+  --width 1536 --height 1024 \\
+  --out artifacts/ideogram/alpine-lake.png
+```
+
+For editing, add `--reference-image path/to/source.png`. Use `--precision bf16`,
+`fp8` or `nf4` to choose the checkpoint. FP8/NF4 are documented to fit a 24 GB
+GPU; NF4 requires NVIDIA or AMD. BF16 is a 38 GB download. These are upstream
+weight sizes and fit guidance, not a guarantee for every device or workload.
+The Ideogram weights are under a separate non-commercial license with a limited
+commercial exception; hosted/API use requires separate permission. See
+[model capability guidance](docs/MODEL_CAPABILITIES.md) and
+[model weights](docs/MODEL_WEIGHTS.md).
+
 ## Decompose an image into editable layers
 
 Run the official Design-Layer task against an input image:

@@ -196,3 +196,17 @@ def test_direct3d_v3_install_refuses_to_overwrite_different_weights(tmp_path, mo
         model_install.install_direct3d_v3(
             tmp_path / "ComfyUI", profile="int8-1536", accept_dinov3_license=True
         )
+
+def test_ideogram_precision_variants_are_curated_and_license_gated():
+    models = load_registry()
+    assert models["ideogram-46-dev"]["repo_id"] == "ideogram-ai/Ideogram-4.6-dev"
+    assert models["ideogram-46-dev-fp8"]["repo_id"] == "ideogram-ai/Ideogram-4.6-dev-fp8"
+    assert models["ideogram-46-dev-nf4"]["repo_id"] == "ideogram-ai/Ideogram-4.6-dev-nf4"
+    assert all(models[key]["license_acknowledgment_required"] for key in (
+        "ideogram-46-dev", "ideogram-46-dev-fp8", "ideogram-46-dev-nf4"
+    ))
+
+
+def test_ideogram_fetch_requires_explicit_license_acknowledgment():
+    with pytest.raises(PermissionError, match="license acknowledgment"):
+        fetch_model("ideogram-46-dev-fp8")
