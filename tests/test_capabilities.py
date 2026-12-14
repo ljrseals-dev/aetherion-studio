@@ -71,3 +71,18 @@ def test_direct3d_v3_is_registered_as_comfyui_mesh_refinement():
     result = validate_selection("direct3d-v3", "mesh-refinement", "ComfyUI", "INT8-convrot")
     assert result["valid_candidate"] is True
     assert "DINOv3" in result["license"]
+
+def test_ideogram_is_a_separate_selectable_backend_with_license_gate():
+    result = validate_selection(
+        "ideogram-46-dev", "txt2img", "official-ideogram4.6", "FP8"
+    )
+    assert result["valid_candidate"] is False
+    assert result["license_acknowledgment_required"] is True
+    assert any("license acknowledgment" in item for item in result["violations"])
+    accepted = validate_selection(
+        "ideogram-46-dev", "img2img", "official-ideogram4.6", "NF4",
+        license_acknowledged=True,
+    )
+    assert accepted["valid_candidate"] is True
+
+
