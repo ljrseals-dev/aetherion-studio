@@ -13,6 +13,7 @@ from .presets import PRESETS, get_preset
 from .image_ops import refine_mask, apply_mask
 from .export import export_openraster
 from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updated_models
+from .model_install import install_direct3d_v3, DIRECT3D_V3_PROFILES
 from .download_jobs import start_download, list_download_jobs, get_download_job, control_download
 from .capabilities import list_capabilities, assess_hardware
 from .distillation import evaluate_lora, filter_trajectories, train_lora
@@ -70,6 +71,13 @@ def main():
     models=sub.add_parser("models",help="List, fetch and discover Aetherion model weights")
     model_sub=models.add_subparsers(dest="models_cmd",required=True)
     model_sub.add_parser("list",help="List registered models and license notes")
+    mi=model_sub.add_parser("install",help="Install curated model weights into a supported runtime directory")
+    mi.add_argument("model_id",choices=("direct3d-v3",))
+    mi.add_argument("--comfyui-dir",required=True,help="Path to the ComfyUI checkout")
+    mi.add_argument("--profile",choices=tuple(DIRECT3D_V3_PROFILES),default="int8-1536")
+    mi.add_argument("--revision",help="Optional Hub revision; resolved to an immutable commit SHA")
+    mi.add_argument("--accept-dinov3-license",action="store_true",help="Confirm review of Meta's separate DINOv3 license")
+    mi.add_argument("--overwrite",action="store_true",help="Replace different files already present at the destination")
     mf=model_sub.add_parser("fetch",help="Fetch a registered model snapshot from Hugging Face")
     mf.add_argument("model_id",help="Stable catalog ID; see models list")
     mf.add_argument("--revision",help="Optional branch, tag or commit; defaults to current Hub commit and pins that SHA")
@@ -148,6 +156,9 @@ def main():
         print(json.dumps(fetch_model(a.model_id,revision=a.revision,cache_dir=a.cache_dir,allow_patterns=a.allow_patterns,
                                      ignore_patterns=a.ignore_patterns,local_files_only=a.local_files_only,force_download=a.force_download,
                                      license_acknowledged=a.accept_license),indent=2))
+    elif a.cmd=="models" and a.models_cmd=="install":
+        print(json.dumps(install_direct3d_v3(a.comfyui_dir,profile=a.profile,revision=a.revision,
+                                             accept_dinov3_license=a.accept_dinov3_license,overwrite=a.overwrite),indent=2))
     elif a.cmd=="models" and a.models_cmd=="search":
         print(json.dumps(search_updated_models(a.query,days=a.days,limit=a.limit),indent=2))
     elif a.cmd=="models" and a.models_cmd=="download":

@@ -127,3 +127,72 @@ def test_registry_includes_direct3d_v3_without_replacing_ming():
     assert models["direct3d-v3"]["repo_id"] == "Comfy-Org/Direct3D-v3"
     assert models["direct3d-v3"]["task"] == "image-to-3d,mesh-refinement"
     assert "ming-design" in models and "ming-layer" in models
+
+
+def test_direct3d_v3_profiles_include_encoder_and_expected_stages():
+    from mingforge.model_install import DIRECT3D_V3_PROFILES
+
+    assert DIRECT3D_V3_PROFILES["int8-1536"] == (
+        "diffusion_models/direct3d_v3_1.1_1536_int8_convrot.safetensors",
+        "clip_vision/dino_v3_vit_h_bf16.safetensors",
+    )
+    assert len(DIRECT3D_V3_PROFILES["bf16-all"]) == 4
+
+
+def test_direct3d_v3_install_requires_separate_encoder_license_ack(tmp_path, monkeypatch):
+    from mingforge import model_install
+
+    def unexpected_fetch(*args, **kwargs):
+        raise AssertionError("fetch must not start before license acknowledgment")
+
+    monkeypatch.setattr(model_install, "fetch_model", unexpected_fetch)
+    with pytest.raises(PermissionError, match="DINOv3"):
+        model_install.install_direct3d_v3(tmp_path, accept_dinov3_license=False)
+
+
+def test_direct3d_v3_install_copies_and_hashes_profile_files(tmp_path, monkeypatch):
+    from mingforge import model_install
+
+    snapshot = tmp_path / "snapshot"
+    for relative in model_install.DIRECT3D_V3_PROFILES["int8-1536"]:
+        source = snapshot / relative
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(("weights:" + relative).encode())
+
+    monkeypatch.setattr(model_install, "fetch_model", lambda *args, **kwargs: {
+        "repo_id": "Comfy-Org/Direct3D-v3",
+        "resolved_revision": "a" * 40,
+        "revision_is_immutable": True,
+        "snapshot_path": str(snapshot),
+        "source_url": "https://huggingface.co/Comfy-Org/Direct3D-v3",
+    })
+    result = model_install.install_direct3d_v3(
+        tmp_path / "ComfyUI", profile="int8-1536", accept_dinov3_license=True
+    )
+    assert result["revision"] == "a" * 40
+    assert len(result["installed_files"]) == 2
+    assert all(item["status"] == "installed" for item in result["installed_files"])
+    assert (tmp_path / "ComfyUI/models/diffusion_models/direct3d_v3_1.1_1536_int8_convrot.safetensors").is_file()
+    assert (tmp_path / "ComfyUI/models/clip_vision/dino_v3_vit_h_bf16.safetensors").is_file()
+
+
+def test_direct3d_v3_install_refuses_to_overwrite_different_weights(tmp_path, monkeypatch):
+    from mingforge import model_install
+
+    snapshot = tmp_path / "snapshot"
+    relative = model_install.DIRECT3D_V3_PROFILES["int8-1536"][0]
+    source = snapshot / relative
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"new-weights")
+    destination = tmp_path / "ComfyUI/models" / relative
+    destination.parent.mkdir(parents=True)
+    destination.write_bytes(b"existing-different-weights")
+    monkeypatch.setattr(model_install, "fetch_model", lambda *args, **kwargs: {
+        "repo_id": "Comfy-Org/Direct3D-v3", "resolved_revision": "b" * 40,
+        "revision_is_immutable": True, "snapshot_path": str(snapshot),
+        "source_url": "https://huggingface.co/Comfy-Org/Direct3D-v3",
+    })
+    with pytest.raises(FileExistsError, match="Refusing to replace"):
+        model_install.install_direct3d_v3(
+            tmp_path / "ComfyUI", profile="int8-1536", accept_dinov3_license=True
+        )
