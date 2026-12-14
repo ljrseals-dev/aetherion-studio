@@ -359,3 +359,10 @@ The trainer loads local checkpoints only and disables remote model code. It writ
 ## Performance engineering
 
 A reproducible workload suite covers procedural rendering at multiple resolutions and layer packaging at 4/8 full-resolution layers. The optimized renderer uses vectorized pixel operations; layer packaging bounds hashing memory; model downloads reuse the shared Hugging Face cache; and LoRA training dynamically pads per batch. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for scope, limitations and benchmark methodology. CI uploads benchmark reports for trend comparison. No universal 100x or 99.9% reduction is claimed without controlled hardware-specific measurements.
+
+
+## Reduced-order physics-to-video generation
+
+Aetherion Studio's model-driven environment workflow is specified in [docs/AETHERION_PHYSICS_VIDEO_WORKFLOW.md](docs/AETHERION_PHYSICS_VIDEO_WORKFLOW.md). The reusable generation contract is [prompts/REDUCED_ORDER_PHYSICS_VIDEO_GENERATOR.md](prompts/REDUCED_ORDER_PHYSICS_VIDEO_GENERATOR.md).
+
+The workflow compiles an environment/video brief into a typed SI schema, documented equations and assumptions, independently testable reduced-order solvers, a fixed-step frame loop, a verification harness, and Unity/Unreal/WebGL wiring guidance. It covers snow, volcanic, swamp, crystal, and tundra environments, with explicit mass/energy ledgers and provenance requirements. It distinguishes visual approximations from physically complete models and does not claim generated code or tests have run unless execution evidence is recorded.
