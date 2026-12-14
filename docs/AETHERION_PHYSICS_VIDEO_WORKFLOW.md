@@ -281,3 +281,8 @@ Every generated project stores:
 ## Acceptance definition
 
 The workflow is accepted only when it can compile a prompt into the five required artifacts (schema, solvers, frame loop, tests, wiring), preserve the provenance manifest, reject or flag physically inconsistent requests, and run the generated tests in the configured environment. Image-only output is a concept reference, not evidence that the solver or renderer executed.
+
+
+## FIRE / STEEL / FORGE extension
+
+The environment matrix now includes FIRE, STEEL, and their coupled FORGE zone. See [FIRE_STEEL_FORGE.md](FIRE_STEEL_FORGE.md) for equations, assumptions, ledgers, frame-facing outputs, and verification commands. The runnable reference implementation and tests are linked from the repository README. The forge ledger includes fuel chemical energy and ambient/exhaust transfer; it does not assert a closed two-body energy system for an open flame.
