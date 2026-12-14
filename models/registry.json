@@ -121,6 +121,16 @@
       "license": "MIT",
       "source_url": "https://huggingface.co/openai/shap-e",
       "notes": "Separate 3D generation pipeline; downstream mesh/GLB export requires its own validation."
+    },
+    {
+      "id": "direct3d-v3",
+      "name": "Direct3D-V3 1.1 (Comfy-Org repack)",
+      "repo_id": "Comfy-Org/Direct3D-v3",
+      "task": "image-to-3d,mesh-refinement",
+      "license": "MIT (Direct3D-V3); DINOv3 encoder has separate DINOv3 License",
+      "source_url": "https://huggingface.co/Comfy-Org/Direct3D-v3",
+      "backend": "ComfyUI",
+      "notes": "ComfyUI single-file repack. Diffusion stages: 512/1024/1536, each BF16 or INT8 convrot; vision encoder dino_v3_vit_h_bf16.safetensors belongs in models/clip_vision. This is mesh refinement, not a complete coarse image-to-3D pipeline. Check the DINOv3 license separately. Large repository: use explicit include patterns to select stages and precision; no weights are downloaded by catalog registration."
     }
   ]
 }

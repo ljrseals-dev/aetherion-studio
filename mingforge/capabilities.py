@@ -62,6 +62,13 @@ CAPABILITY_CATALOG: dict[str, dict[str, Any]] = {
         "license": "Apache-2.0", "minimum_vram_gb": None,
         "evidence": "offload and resolution materially affect memory; local benchmark required",
     },
+    "direct3d-v3": {
+        "name": "Direct3D-V3 1.1 (Comfy-Org repack)", "tasks": ["3d-image", "mesh-refinement"],
+        "runtimes": ["ComfyUI"], "quantizations": ["BF16", "INT8-convrot"],
+        "license": "MIT (Direct3D-V3); DINOv3 encoder has separate DINOv3 License",
+        "minimum_vram_gb": None,
+        "evidence": "Comfy-Org repack lists 512/1024/1536 stages; exact workflow, precision and hardware require local validation",
+    },
     "shap-e": {
         "name": "Shap-E", "tasks": ["3d-text", "3d-image"],
         "runtimes": ["Diffusers", "PyTorch"], "quantizations": ["FP32", "FP16"],
@@ -76,7 +83,7 @@ TASK_LABELS = {
     "inpaint": "Inpainting/outpainting", "controlnet": "Structural control",
     "reference": "Reference conditioning", "reference-edit": "Reference-guided editing",
     "upscale": "Super-resolution", "restore": "Restoration", "video": "Video generation",
-    "3d-text": "Text to 3D", "3d-image": "Image to 3D",
+    "3d-text": "Text to 3D", "3d-image": "Image to 3D", "mesh-refinement": "3D mesh refinement",
 }
 
 

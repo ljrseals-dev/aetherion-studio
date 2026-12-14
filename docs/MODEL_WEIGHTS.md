@@ -56,7 +56,7 @@ This queries Hugging Face Hub for recently modified models tagged for image gene
 | qwen-edit-2511 | Qwen-Image-Edit-2511 | Image editing | Apache-2.0 |
 | z-image-turbo | Z-Image-Turbo | Fast image generation | Apache-2.0 |
 | ideogram-46-dev | Ideogram 4.6 dev | Generation and editing | Non-commercial with limited revenue exception |
-| depth-anything-v2-small | Depth Anything V2 Small | Depth estimation | Apache-2.0 |
+| depth-anything-v2-small | Depth Anything V2 Small | Depth estimation | Apache-2.0 |\n| direct3d-v3 | Comfy-Org/Direct3D-v3 | Image-to-3D mesh refinement | MIT; DINOv3 encoder has separate license |
 
 Ming's original model IDs, upstream links and inference path remain unchanged. This catalog is additive and does not replace the MingForge generate or decompose commands.
 
@@ -111,3 +111,25 @@ This queries Hugging Face Hub for recently modified models tagged for image gene
 - Review each model's license independently; open weights do not imply unrestricted commercial use.
 - Record the resolved revision, catalog entry, license and local SHA-256 audit in experiment provenance.
 - Ming-Image's original model IDs, inference adapter and layer-decomposition workflow remain unchanged.
+
+
+## Direct3D-V3 1.1 (ComfyUI image-to-3D mesh refinement)
+
+The curated ID `direct3d-v3` points to [Comfy-Org/Direct3D-v3](https://huggingface.co/Comfy-Org/Direct3D-v3). It is a ComfyUI-oriented single-file repack, not a generic Diffusers or llama.cpp checkpoint. The repository contains 512, 1024 and 1536 stages in BF16 and INT8-convrot variants, plus `dino_v3_vit_h_bf16.safetensors` for the vision encoder.
+
+Typical ComfyUI destinations:
+
+- Diffusion stages: `ComfyUI/models/diffusion_models/`
+- DINOv3 vision encoder: `ComfyUI/models/clip_vision/`
+
+Select only the files needed for the intended cascade; fetching the entire repository can consume tens of gigabytes. Example stage selection:
+
+```bash
+mingforge models fetch direct3d-v3 \
+  --include "diffusion_models/direct3d_v3_1.1_512_int8_convrot.safetensors" \
+  --include "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors" \
+  --include "diffusion_models/direct3d_v3_1.1_1536_int8_convrot.safetensors" \
+  --include "clip_vision/dino_v3_vit_h_bf16.safetensors"
+```
+
+Use the BF16 filenames instead if that is the precision supported by the target workflow and hardware. The DINOv3 encoder is separately licensed; the Direct3D-V3 MIT notice does not override the encoder's license. This entry registers weights only. It does not install ComfyUI nodes, generate a coarse mesh, run inference, or validate an end-to-end export. Direct3D-V3 is a refinement stage; provide a compatible coarse mesh and follow the upstream ComfyUI workflow. Record the resolved Hub revision and SHA-256 hashes before production use.

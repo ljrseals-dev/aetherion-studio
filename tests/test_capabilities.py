@@ -65,3 +65,9 @@ def test_flux_kontext_can_be_enabled_after_explicit_license_acknowledgment():
     assert result["valid_candidate"] is True
     assert result["license_acknowledged"] is True
     assert not any("license acknowledgment" in item for item in result["violations"])
+
+
+def test_direct3d_v3_is_registered_as_comfyui_mesh_refinement():
+    result = validate_selection("direct3d-v3", "mesh-refinement", "ComfyUI", "INT8-convrot")
+    assert result["valid_candidate"] is True
+    assert "DINOv3" in result["license"]
