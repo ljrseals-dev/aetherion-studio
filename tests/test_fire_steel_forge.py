@@ -2,7 +2,7 @@
 import math
 import random
 import unittest
-from aetherion_physics_fire_steel import (
+from tools.physics_video.aetherion_physics_fire_steel import (
     FireState, SteelState, advance_char_depth, blackbody_rgb,
     fire_burn_step, heskestad_flame_height, hot_air_refractive_index,
     martensite_fraction, oxide_growth_step, poisson_events,
