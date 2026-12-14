@@ -366,3 +366,8 @@ A reproducible workload suite covers procedural rendering at multiple resolution
 Aetherion Studio's model-driven environment workflow is specified in [docs/AETHERION_PHYSICS_VIDEO_WORKFLOW.md](docs/AETHERION_PHYSICS_VIDEO_WORKFLOW.md). The reusable generation contract is [prompts/REDUCED_ORDER_PHYSICS_VIDEO_GENERATOR.md](prompts/REDUCED_ORDER_PHYSICS_VIDEO_GENERATOR.md).
 
 The workflow compiles an environment/video brief into a typed SI schema, documented equations and assumptions, independently testable reduced-order solvers, a fixed-step frame loop, a verification harness, and Unity/Unreal/WebGL wiring guidance. It covers snow, volcanic, swamp, crystal, and tundra environments, with explicit mass/energy ledgers and provenance requirements. It distinguishes visual approximations from physically complete models and does not claim generated code or tests have run unless execution evidence is recorded.
+
+
+### FIRE / STEEL / FORGE
+
+A dependency-free Python reference solver and invariant harness now cover FIRE, STEEL, and their coupled FORGE interaction: [implementation](tools/physics_video/aetherion_physics_fire_steel.py), [tests](tests/test_fire_steel_forge.py), [physics contract](docs/FIRE_STEEL_FORGE.md), and [generator prompt](prompts/FIRE_STEEL_FORGE_GENERATOR.md).
