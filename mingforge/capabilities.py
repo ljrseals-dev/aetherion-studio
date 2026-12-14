@@ -13,6 +13,13 @@ CAPABILITY_CATALOG: dict[str, dict[str, Any]] = {
         "runtimes": ["official-ming"], "quantizations": ["BF16"],
         "license": "MIT", "minimum_vram_gb": 80, "evidence": "upstream validated BF16 class",
     },
+    "ideogram-46-dev": {
+        "name": "Ideogram 4.6 Dev", "tasks": ["txt2img", "img2img", "instruction-edit", "reference-edit"],
+        "runtimes": ["official-ideogram4.6"], "quantizations": ["BF16", "FP8", "NF4"],
+        "license": "Ideogram 4.6 Non-Commercial", "license_acknowledgment_required": True,
+        "minimum_vram_gb": None,
+        "evidence": "official upstream CLI supports generation and reference-image editing; hardware fit requires local benchmark",
+    },
     "ming-design-02-gguf": {
         "name": "Ming-Image-Design-0.2 GGUF (community)", "tasks": ["txt2img"],
         "runtimes": ["ComfyUI-GGUF"], "quantizations": ["GGUF-Q8_0", "GGUF-Q6_K", "GGUF-Q5_K_M", "GGUF-Q4_K_M", "GGUF-Q2_K"],
