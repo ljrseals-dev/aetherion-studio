@@ -280,7 +280,11 @@ Install the optional Hugging Face downloader and inspect the curated model catal
 python -m pip install -e ".[models]"
 mingforge models list
 mingforge models fetch flux3-klein
+mingforge models install direct3d-v3 --comfyui-dir /path/to/ComfyUI --profile int8-1536 --accept-dinov3-license
 ```
+
+
+The built-in Direct3D-V3 installer provides `int8-1536`, `int8-all`, `bf16-1536` and `bf16-all` profiles. It downloads the selected 1.1 safetensors from a revision-pinned Hugging Face snapshot, SHA-256 verifies copied files, and places them in ComfyUI's `diffusion_models` and `clip_vision` directories. The DINOv3 encoder is separately licensed and requires explicit acknowledgment. See [docs/MODEL_WEIGHTS.md](docs/MODEL_WEIGHTS.md).
 
 Discover recently updated image-model weights without automatically trusting or downloading them:
 
