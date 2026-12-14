@@ -113,23 +113,36 @@ This queries Hugging Face Hub for recently modified models tagged for image gene
 - Ming-Image's original model IDs, inference adapter and layer-decomposition workflow remain unchanged.
 
 
-## Direct3D-V3 1.1 (ComfyUI image-to-3D mesh refinement)
+## Direct3D-V3 1.1 built-in ComfyUI installer
 
-The curated ID `direct3d-v3` points to [Comfy-Org/Direct3D-v3](https://huggingface.co/Comfy-Org/Direct3D-v3). It is a ComfyUI-oriented single-file repack, not a generic Diffusers or llama.cpp checkpoint. The repository contains 512, 1024 and 1536 stages in BF16 and INT8-convrot variants, plus `dino_v3_vit_h_bf16.safetensors` for the vision encoder.
+The curated ID `direct3d-v3` points to [Comfy-Org/Direct3D-v3](https://huggingface.co/Comfy-Org/Direct3D-v3). Aetherion includes an installer that downloads a selected 1.1 weight profile from the pinned Hugging Face snapshot and copies the files into the standard ComfyUI model directories. The multi-gigabyte checkpoint files remain outside Git.
 
-Typical ComfyUI destinations:
-
-- Diffusion stages: `ComfyUI/models/diffusion_models/`
-- DINOv3 vision encoder: `ComfyUI/models/clip_vision/`
-
-Select only the files needed for the intended cascade; fetching the entire repository can consume tens of gigabytes. Example stage selection:
+Install the optional downloader:
 
 ```bash
-mingforge models fetch direct3d-v3 \
-  --include "diffusion_models/direct3d_v3_1.1_512_int8_convrot.safetensors" \
-  --include "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors" \
-  --include "diffusion_models/direct3d_v3_1.1_1536_int8_convrot.safetensors" \
-  --include "clip_vision/dino_v3_vit_h_bf16.safetensors"
+python -m pip install -e ".[models]"
 ```
 
-Use the BF16 filenames instead if that is the precision supported by the target workflow and hardware. The DINOv3 encoder is separately licensed; the Direct3D-V3 MIT notice does not override the encoder's license. This entry registers weights only. It does not install ComfyUI nodes, generate a coarse mesh, run inference, or validate an end-to-end export. Direct3D-V3 is a refinement stage; provide a compatible coarse mesh and follow the upstream ComfyUI workflow. Record the resolved Hub revision and SHA-256 hashes before production use.
+Install the default INT8 1536 refinement stage and its DINOv3 encoder:
+
+```bash
+mingforge models install direct3d-v3 \\
+  --comfyui-dir /path/to/ComfyUI \\
+  --profile int8-1536 \\
+  --accept-dinov3-license
+```
+
+Available built-in profiles:
+
+| Profile | Downloaded components | Intended use |
+|---|---|---|
+| `int8-1536` | 1536 INT8 ConvRot + DINOv3 encoder | Smallest one-stage install |
+| `int8-all` | 512, 1024, 1536 INT8 ConvRot + encoder | Full INT8 cascade |
+| `bf16-1536` | 1536 BF16 + encoder | One-stage BF16 workflow |
+| `bf16-all` | 512, 1024, 1536 BF16 + encoder | Full BF16 cascade |
+
+The installer places diffusion checkpoints in `ComfyUI/models/diffusion_models/` and the encoder in `ComfyUI/models/clip_vision/`. It resolves the selected Hub ref to an immutable commit SHA, computes SHA-256 for every installed file, skips identical existing files, and refuses to overwrite different files unless `--overwrite` is supplied. The JSON result reports the pinned revision, installed paths and hashes.
+
+**License gate:** Direct3D-V3 is MIT-licensed; the DINOv3 encoder is separately licensed by Meta. Review the [DINOv3 license](https://ai.meta.com/resources/models-and-libraries/dinov3-license/) and explicitly pass `--accept-dinov3-license` before downloading/installing a profile containing that encoder. The flag records acknowledgment; it does not grant rights beyond the license.
+
+The installer supplies weights only. It does not install/update ComfyUI or its Direct3D-V3 nodes, generate the required coarse mesh, or run inference. Direct3D-V3 is a mesh-refinement stage: provide a compatible coarse mesh and a matching reference image. Use a ComfyUI build with Direct3D-V3 1.1 checkpoint support and follow the upstream workflow. Record the output revision and SHA-256 values with each production artifact.
