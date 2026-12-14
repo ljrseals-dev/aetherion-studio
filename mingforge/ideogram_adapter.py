@@ -12,6 +12,8 @@ import subprocess
 import sys
 import time
 
+from .model_catalog import DEFAULT_CACHE
+
 
 WEIGHT_REPOS = {
     "bf16": "ideogram-ai/Ideogram-4.6-dev",
@@ -102,6 +104,8 @@ class IdeogramCLI:
             command.append("--no-magic-prompt")
 
         env = os.environ.copy()
+        # Share the exact cache root used by `mingforge models fetch`.
+        env["HF_HUB_CACHE"] = str(DEFAULT_CACHE)
         if offline:
             env["HF_HUB_OFFLINE"] = "1"
             env["TRANSFORMERS_OFFLINE"] = "1"
