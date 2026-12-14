@@ -72,3 +72,19 @@ def test_ideogram_requires_reference_file(tmp_path):
     runner = IdeogramCLI(_repo(tmp_path, ""))
     with pytest.raises(FileNotFoundError, match="Reference image"):
         runner.generate("edit", tmp_path / "x.png", reference_images=[tmp_path / "missing.png"], accept_license=True)
+
+def test_ideogram_uses_aetherion_model_cache(tmp_path):
+    from mingforge.model_catalog import DEFAULT_CACHE
+
+    repo = _repo(
+        tmp_path,
+        "import argparse, os\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser()\n"
+        "p.add_argument('--prompt', required=True); p.add_argument('--output', required=True)\n"
+        "p.add_argument('--seed'); p.add_argument('--weights-repo'); p.add_argument('--width', type=int)\n"
+        "p.add_argument('--height', type=int); p.add_argument('--no-magic-prompt', action='store_true')\n"
+        "a=p.parse_args(); Path(a.output).write_text(os.environ['HF_HUB_CACHE'])\n",
+    )
+    output = tmp_path / "cache-path.txt"
+    IdeogramCLI(repo).generate("test", output, width=512, height=512, accept_license=True)
+    assert output.read_text() == str(DEFAULT_CACHE)
