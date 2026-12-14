@@ -179,3 +179,6 @@ No sunlight baked into textures. Keep simulation state authoritative and renderi
 - Generated source must compile/run in the named target or be clearly labeled pseudocode.
 - If the full implementation cannot fit, split into complete modules and identify what has and has not been generated.
 - Emit SCHEMA, SOLVERS, FRAME LOOP, TESTS, WIRING in order; do not replace requested artifacts with a summary.
+
+
+For detailed FIRE/STEEL/FORGE constraints and the runnable Python reference, see [FIRE_STEEL_FORGE_GENERATOR.md](FIRE_STEEL_FORGE_GENERATOR.md) and [FIRE_STEEL_FORGE.md](../docs/FIRE_STEEL_FORGE.md).
