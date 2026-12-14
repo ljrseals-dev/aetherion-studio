@@ -18,6 +18,30 @@ The GGUF entry is declared for **ComfyUI-GGUF only**. Do not pass these weights 
 
 The registry lists community quantization labels as candidates, not measured performance guarantees. A reported 8 GB W6A8 run is not evidence that GGUF Q4/Q2 variants fit the same machine. Aetherion-local measurements are required for peak VRAM, latency and image quality.
 
+## Ideogram 4.6 Dev is an optional generation/editing backend
+
+Aetherion registers Ideogram 4.6 Dev separately from Ming. Select it explicitly with
+`mingforge ideogram-generate`; the existing `mingforge generate` and
+`mingforge decompose` commands continue to use the official Ming adapters.
+
+The official runtime is the upstream `ideogram-oss/ideogram4.6` checkout.
+The BF16, FP8 and NF4 weight repositories are separate choices. FP8 and NF4
+quantized weights are documented to fit a 24 GB GPU; NF4 requires NVIDIA or AMD.
+BF16 is 38 GB and is the Diffusers-supported checkpoint. These are upstream
+download/memory descriptions, not Aetherion hardware-fit guarantees. Run a
+local benchmark for the exact GPU, driver, PyTorch build, precision and resolution.
+
+The weight agreement is **Ideogram 4.6 Non-Commercial**. Commercial use is
+limited to organizations below USD 1 million annual revenue, including affiliates;
+offering the model as a hosted/API service requires a separate agreement.
+Review the model agreement and acknowledge it explicitly before downloading or
+running the weights. Code is Apache-2.0; weights have a separate license.
+
+The upstream CLI warns that prompt/reference/output moderation is disabled when
+Hive keys are not configured. Review `docs/safety.md` upstream and configure
+the moderation keys required by your deployment policy; Aetherion does not
+silently claim moderation is active.
+
 ## Capability status meanings
 
 - `meets-declared-baseline`: measured VRAM meets a declared baseline. This is not a guarantee of successful inference.
