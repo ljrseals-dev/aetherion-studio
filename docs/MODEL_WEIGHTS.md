@@ -113,6 +113,77 @@ This queries Hugging Face Hub for recently modified models tagged for image gene
 - Ming-Image's original model IDs, inference adapter and layer-decomposition workflow remain unchanged.
 
 
+## Ideogram 4.6 Dev: optional generation and editing backend
+
+Ideogram is available as an additional selectable backend; it does not replace
+Ming generation or Ming layer decomposition. The model catalog exposes three
+weight variants:
+
+| Catalog ID | Hugging Face repository | Download size | Precision |
+|---|---|---:|---|
+| `ideogram-46-dev` | `ideogram-ai/Ideogram-4.6-dev` | 38 GB | BF16 |
+| `ideogram-46-dev-fp8` | `ideogram-ai/Ideogram-4.6-dev-fp8` | 21 GB | FP8 |
+| `ideogram-46-dev-nf4` | `ideogram-ai/Ideogram-4.6-dev-nf4` | 14 GB | NF4 |
+
+Install the Aetherion model downloader, accept the license gate on the
+corresponding Hugging Face model page, and authenticate with `hf auth login`
+(or provide `HF_TOKEN` through the environment):
+
+```bash
+python -m pip install -e ".[models]"
+mingforge models fetch ideogram-46-dev-fp8 --accept-license
+# Or choose the BF16 or NF4 catalog ID.
+```
+
+Install the official inference code into a separate checkout/environment:
+
+```bash
+git clone https://github.com/ideogram-oss/ideogram4.6
+python -m pip install -e ".[models]"
+python -m pip install -e ./ideogram4.6
+```
+
+Install a PyTorch/torchvision build matching the target device before installing
+the Ideogram project. Keep this environment isolated from Aetherion's base
+dependencies; the upstream project has a distinct, rapidly evolving PyTorch and
+Transformers dependency stack.
+
+Choose Ideogram explicitly:
+
+```bash
+mingforge ideogram-generate \\
+  --ideogram-repo /path/to/ideogram4.6 \\
+  --precision fp8 \\
+  --accept-license \\
+  --prompt "A picturesque alpine lake at golden hour" \\
+  --width 1536 --height 1024 \\
+  --out artifacts/ideogram/alpine-lake.png
+```
+
+For an edit, pass one or more reference images:
+
+```bash
+mingforge ideogram-generate \\
+  --ideogram-repo /path/to/ideogram4.6 \\
+  --precision nf4 --accept-license \\
+  --prompt "Make the sky warmer while preserving the composition" \\
+  --reference-image assets/source.png \\
+  --out artifacts/ideogram/edited.png
+```
+
+The CLI defaults to no magic-prompt expansion to avoid silently selecting a
+prompt-rewriting service; opt in with `--magic-prompt` to use the upstream
+local Qwen3-VL LoRA path. The output path is never overwritten. Reference
+images remain local when using the upstream local magic-prompt mode or disabling
+magic prompting. Do not configure a remote magic-prompt URL unless the user
+intends to send prompt/reference data to that server.
+
+Aetherion invokes the official upstream `run_inference.py` CLI. It does not
+vendor or execute code from the downloaded weight snapshot. The upstream CLI
+supports image generation and reference-image editing; Aetherion's adapter does
+not claim that the weights have been downloaded or that inference has passed
+until those steps are run on the target host.
+
 ## Direct3D-V3 1.1 built-in ComfyUI installer
 
 The curated ID `direct3d-v3` points to [Comfy-Org/Direct3D-v3](https://huggingface.co/Comfy-Org/Direct3D-v3). Aetherion includes an installer that downloads a selected 1.1 weight profile from the pinned Hugging Face snapshot and copies the files into the standard ComfyUI model directories. The multi-gigabyte checkpoint files remain outside Git.
