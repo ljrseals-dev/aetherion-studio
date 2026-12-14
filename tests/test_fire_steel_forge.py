@@ -2,7 +2,12 @@
 import math
 import random
 import unittest
-from tools.physics_video.aetherion_physics_fire_steel import (
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "physics_video"))
+
+from aetherion_physics_fire_steel import (
     FireState, SteelState, advance_char_depth, blackbody_rgb,
     fire_burn_step, heskestad_flame_height, hot_air_refractive_index,
     martensite_fraction, oxide_growth_step, poisson_events,
