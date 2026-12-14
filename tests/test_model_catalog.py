@@ -120,3 +120,10 @@ def test_restricted_model_fetch_accepts_explicit_acknowledgment(monkeypatch):
 def test_restricted_managed_download_requires_license_acknowledgment(tmp_path):
     with pytest.raises(PermissionError, match="license acknowledgment"):
         download_jobs.start_download("flux-kontext-dev", jobs_dir=tmp_path)
+
+
+def test_registry_includes_direct3d_v3_without_replacing_ming():
+    models = load_registry()
+    assert models["direct3d-v3"]["repo_id"] == "Comfy-Org/Direct3D-v3"
+    assert models["direct3d-v3"]["task"] == "image-to-3d,mesh-refinement"
+    assert "ming-design" in models and "ming-layer" in models
