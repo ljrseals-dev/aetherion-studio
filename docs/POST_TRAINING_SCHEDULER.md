@@ -68,3 +68,34 @@ implied by this LLM scheduler.
 The focused tests cover lifecycle transitions, resource rejection, journal
 replay, interrupted-worker recovery, and corrupt-journal rejection. They do
 not run a model, train an adapter, or validate GPU resource detection.
+
+## Aetherion image-manifest producer
+
+Aetherion exposes `mingforge.production_manifest.create_image_manifest` as
+the first producer-side implementation of the schema-v1 handoff. It verifies
+that the image decodes, records actual dimensions, hashes the exact file
+bytes, hashes the prompt rather than storing prompt text, and writes a
+sidecar without overwriting an existing manifest.
+
+The image must be located inside the manifest directory so the relative path
+can be resolved safely by the consumer. Model-produced artifacts require an
+immutable model revision. This API currently handles one image file; image
+sequences, video/audio manifests, automatic CLI wiring, and the Video Maker
+JSON parser/importer are not implemented by this slice.
+
+Example:
+
+```python
+from mingforge.production_manifest import create_image_manifest
+
+create_image_manifest(
+    "artifacts/campaign/hero.png",
+    "artifacts/campaign/hero.manifest.json",
+    project_id="campaign-001",
+    producer_version="0.3.0",
+    model_id="inclusionAI/Ming-Image-0.2-Design",
+    model_revision="immutable-hub-commit",
+    prompt="A timber pavilion at blue hour",
+    seed=42,
+)
+```
