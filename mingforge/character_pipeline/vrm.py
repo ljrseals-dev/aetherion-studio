@@ -102,8 +102,21 @@ def inspect_vrm(source: str | Path | bytes) -> dict[str, Any]:
             if child in parents:
                 raise ValueError("node has multiple parents")
             parents[child] = i
+    def node_depth(index):
+        seen = set()
+        depth = 0
+        current = index
+        while current in parents:
+            if current in seen:
+                raise ValueError("node hierarchy contains a cycle")
+            seen.add(current)
+            current = parents[current]
+            depth += 1
+            if depth > len(nodes):
+                raise ValueError("node hierarchy depth exceeds node count")
+        return depth
     bones = []
-    for index in sorted(bone_nodes):
+    for index in sorted(bone_nodes, key=lambda item: (node_depth(item), item)):
         node = nodes[index]
         bones.append({"id": f"node:{index}", "name": str(node.get("name", f"node_{index}")),
                       "parent": f"node:{parents[index]}" if index in parents and parents[index] in bone_nodes else None,
@@ -173,7 +186,7 @@ def inspect_vrm(source: str | Path | bytes) -> dict[str, Any]:
                                "duration_seconds": duration, "channels": channels})
     return {"format":"CIF", "version":"1.0.0", "id":f"vrm:{source_hash[:24]}",
       "metadata":{"name":str(meta.get("name") or "Imported VRM"),"author":", ".join(meta.get("authors", [])),
-                  "source_format":"VRM 1.0","extras":{"vrm_meta":meta,"extensions_used":doc.get("extensionsUsed",[])}},
+                  "source_format":"VRM 1.0","extras":{"vrm_meta":meta,"extensions_used":doc.get("extensionsUsed",[]),"source_document":doc,"unsupported_extensions":[x for x in doc.get("extensionsUsed",[]) if x not in ("VRMC_vrm","VRMC_materials_mtoon","KHR_materials_unlit","KHR_texture_transform")]}},
       "coordinate_system":{"handedness":"right","up":"Y","forward":"Z"},
       "units":{"length":"meter","meters_per_unit":1.0},
       "meshes":mesh_rows,"skeleton":{"bones":bones},"materials":material_rows,"textures":texture_rows,
