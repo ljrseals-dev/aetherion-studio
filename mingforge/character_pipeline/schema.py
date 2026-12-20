@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import re
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
 
 MAX_ITEMS = 65536
@@ -19,6 +20,14 @@ def _finite(value: Any, path: str = "$") -> None:
     elif isinstance(value, list):
         for index, item in enumerate(value):
             _finite(item, f"{path}[{index}]")
+
+def _validate_bundle_uri(uri: Any) -> None:
+    if not isinstance(uri, str) or not uri or len(uri) > 1024:
+        raise ValueError("resource URI must be a non-empty relative path")
+    if "\\x00" in uri or "\\\\" in uri or uri.startswith("/") or PurePosixPath(uri).is_absolute() or PureWindowsPath(uri).is_absolute():
+        raise ValueError("absolute or platform-specific resource paths are forbidden")
+    if ":" in uri.split("/", 1)[0] or any(part in ("", ".", "..") for part in uri.split("/")):
+        raise ValueError("resource URI contains an unsafe path segment")
 
 def validate_character(value: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(value, dict) or value.get("format") != "CIF" or value.get("version") != "1.0.0":
@@ -72,6 +81,16 @@ def validate_character(value: dict[str, Any]) -> dict[str, Any]:
     for texture in value["textures"]:
         if texture.get("sha256") and not re.fullmatch(r"[a-f0-9]{64}", texture["sha256"]):
             raise ValueError("invalid texture SHA-256")
+        if texture.get("uri") is not None:
+            _validate_bundle_uri(texture["uri"])
+    resources = value.get("resources", [])
+    if not isinstance(resources, list) or len(resources) > MAX_ITEMS:
+        raise ValueError("resources must be a bounded array")
+    for resource in resources:
+        if resource.get("uri") is not None:
+            _validate_bundle_uri(resource["uri"])
+        if not isinstance(resource.get("byte_length"), int) or not 0 <= resource["byte_length"] <= 268435456:
+            raise ValueError("resource byte_length exceeds configured limits")
     _finite(value)
     encoded = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
     if len(encoded) > MAX_JSON_BYTES:
