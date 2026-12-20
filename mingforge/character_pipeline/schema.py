@@ -24,7 +24,7 @@ def _finite(value: Any, path: str = "$") -> None:
 def _validate_bundle_uri(uri: Any) -> None:
     if not isinstance(uri, str) or not uri or len(uri) > 1024:
         raise ValueError("resource URI must be a non-empty relative path")
-    if "\\x00" in uri or "\\\\" in uri or uri.startswith("/") or PurePosixPath(uri).is_absolute() or PureWindowsPath(uri).is_absolute():
+    if any(ord(ch) == 0 for ch in uri) or chr(92) in uri or uri.startswith("/") or PurePosixPath(uri).is_absolute() or PureWindowsPath(uri).is_absolute():
         raise ValueError("absolute or platform-specific resource paths are forbidden")
     if ":" in uri.split("/", 1)[0] or any(part in ("", ".", "..") for part in uri.split("/")):
         raise ValueError("resource URI contains an unsafe path segment")
