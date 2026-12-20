@@ -21,6 +21,14 @@ class CharacterPipelineTests(unittest.TestCase):
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
         self.assertEqual(schema["properties"]["format"]["const"], "CIF")
 
+    def test_rejects_resource_path_traversal(self):
+        doc = {"format":"CIF","version":"1.0.0","id":"test:1","metadata":{"name":"Test"},
+          "coordinate_system":{"handedness":"right","up":"Y","forward":"Z"},
+          "units":{"length":"meter","meters_per_unit":1.0},"meshes":[],"skeleton":{"bones":[]},
+          "materials":[],"textures":[],"animations":[],"provenance":{"source_sha256":"a"*64},
+          "license":{"status":"unknown"},"resources":[{"id":"res:1","kind":"buffer","byte_length":1,"uri":"../outside.bin"}]}
+        with self.assertRaises(ValueError): validate_character(doc)
+
     def test_rejects_missing_parent(self):
         doc = {"format":"CIF","version":"1.0.0","id":"test:1","metadata":{"name":"Test"},
           "coordinate_system":{"handedness":"right","up":"Y","forward":"Z"},
