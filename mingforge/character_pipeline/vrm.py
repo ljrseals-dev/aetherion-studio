@@ -53,8 +53,11 @@ def inspect_vrm(source: str | Path | bytes) -> dict[str, Any]:
     if "VRMC_vrm" not in doc.get("extensions", {}):
         raise ValueError("GLB is not a VRM 1.0 avatar")
     buffers = _array(doc, "buffers", 8)
-    if len(buffers) != 1 or buffers[0].get("uri") is not None or buffers[0].get("byteLength", -1) > len(binary):
-        raise ValueError("expected one embedded, in-bounds GLB buffer")
+    if len(buffers) != 1 or buffers[0].get("uri") is not None:
+        raise ValueError("expected one embedded GLB buffer")
+    buffer_length = buffers[0].get("byteLength", -1)
+    if not isinstance(buffer_length, int) or buffer_length < 0 or buffer_length > len(binary):
+        raise ValueError("declared GLB buffer length is invalid")
     nodes = _array(doc, "nodes")
     meshes = _array(doc, "meshes")
     materials = _array(doc, "materials")
@@ -68,8 +71,8 @@ def inspect_vrm(source: str | Path | bytes) -> dict[str, Any]:
         if view.get("buffer", 0) != 0:
             raise ValueError(f"bufferView {i}: external buffer reference unsupported")
         start, length = view.get("byteOffset", 0), view.get("byteLength", -1)
-        if not isinstance(start, int) or not isinstance(length, int) or start < 0 or length < 0 or start + length > len(binary):
-            raise ValueError(f"bufferView {i}: out-of-bounds range")
+        if not isinstance(start, int) or not isinstance(length, int) or start < 0 or length < 0 or start + length > buffer_length:
+            raise ValueError(f"bufferView {i}: out-of-bounds declared buffer range")
     for i, acc in enumerate(accessors):
         view = acc.get("bufferView")
         if view is not None and (not isinstance(view, int) or not 0 <= view < len(views)):
