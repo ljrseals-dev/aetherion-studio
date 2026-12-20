@@ -8,8 +8,8 @@ Discovery date: 2026-12-20. This is an initial source-tree and integration audit
 |---|---|---|---|---|
 | maravillalabs/mazat | main | 235ef9f24057759fb42347df7ea4d60bb1aef7cd | none (read-only upstream) | unchanged |
 | ljrseals-dev/game-engine-files | main | bacade9434a7cd8f69746dff5a02de321033e238 | feat/mazat-character-assets-01 | 8aced188a6548fcf08c0dd0de86e4ee53b2c73ab |
-| ljrseals-dev/aetherion-studio | main | e64223022ac7a2dcc134001ca41230c5cf6ea53f | feat/mazat-character-pipeline-01 | 7c30c39a54a1b4b1fe3debfbf0f1946b8bfb7a75 |
-| ljrseals-dev/dc-sdk | main | b416709029274d089f09959502c8c863e0d7bb3e | feat/mazat-dreamcast-exporter-01 | 49a35ab04b2cab5e6702f78140fe44a9d53681c4 |
+| ljrseals-dev/aetherion-studio | main | e64223022ac7a2dcc134001ca41230c5cf6ea53f | feat/mazat-character-pipeline-01 | 29c2d61773f370f9d73f1b63c066e7553bfd54cd |
+| ljrseals-dev/dc-sdk | main | b416709029274d089f09959502c8c863e0d7bb3e | feat/mazat-dreamcast-exporter-01 | a518322aea761787ba3b664805b1d541d9449b44 |
 
 ## Independent architecture inventory
 
@@ -74,10 +74,10 @@ All new project pull requests are drafts. No PR was merged.
 ## Runtime and validation evidence
 
 - Mazat npm ci / npm test / npm run build: NOT RUN in this integration session.
-- Aetherion focused CIF/VRM tests: PASS, GitHub Actions run 50611608902.
+- Aetherion focused CIF/VRM, bundle and resource-path tests: PASS, GitHub Actions run 50611963815.
 - Aetherion full pytest: FAIL on pre-existing import error in tests/test_fire_steel_forge.py; same failure reproduced on main at run 50610806367. Benchmark job passed.
-- Unrealistic Engine focused C++17 compile and standalone acceptance: PASS, run 50611220650. Full native build has passed in run 50611220633; CTest and sanitizer stages were still running at report time.
-- Dreamcast exporter focused tests: PASS, run 50611552173.
+- Unrealistic Engine focused C++17 compile and standalone acceptance: PASS, run 50611220650. Full native build, CTest and AddressSanitizer stages passed in run 50611220633; UndefinedBehaviorSanitizer test stage was still running at report time.
+- Dreamcast exporter focused tests: PASS, run 50611854124.
 - KOS cross-compile, PVR runtime, emulator and physical Dreamcast acceptance: NOT RUN.
 
 ## Phase 0 status
