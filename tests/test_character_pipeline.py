@@ -26,5 +26,21 @@ class CharacterPipelineTests(unittest.TestCase):
     def test_rejects_invalid_glb_header(self):
         with self.assertRaises(ValueError): inspect_vrm(b"not a vrm")
 
+    def test_rejects_buffer_view_past_declared_buffer_length(self):
+        doc = {"asset":{"version":"2.0"},
+          "extensions":{"VRMC_vrm":{"meta":{"name":"Test"}}},
+          "buffers":[{"byteLength":4}],
+          "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":8}],
+          "nodes":[],"skins":[],"meshes":[],"materials":[],"textures":[],"images":[],
+          "animations":[],"accessors":[]}
+        encoded = json.dumps(doc,separators=(",",":")).encode("utf-8")
+        encoded += b" " * ((-len(encoded)) % 4)
+        binary = bytes(8)
+        total = 12 + 8 + len(encoded) + 8 + len(binary)
+        glb = (struct.pack("<III",0x46546c67,2,total)
+          + struct.pack("<II",len(encoded),0x4e4f534a) + encoded
+          + struct.pack("<II",len(binary),0x004e4942) + binary)
+        with self.assertRaises(ValueError): inspect_vrm(glb)
+
 if __name__ == "__main__":
     unittest.main()
