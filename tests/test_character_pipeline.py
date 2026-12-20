@@ -1,6 +1,7 @@
 import json
 import struct
 import unittest
+from pathlib import Path
 from mingforge.character_pipeline.schema import canonical_bytes, content_sha256, validate_character
 from mingforge.character_pipeline.vrm import inspect_vrm
 
@@ -14,6 +15,11 @@ class CharacterPipelineTests(unittest.TestCase):
         self.assertEqual(canonical_bytes(doc), canonical_bytes(dict(reversed(list(doc.items())))))
         self.assertEqual(content_sha256(doc), content_sha256(doc))
         self.assertEqual(validate_character(doc)["id"], "test:1")
+
+    def test_schema_is_valid_json_schema_document(self):
+        schema = json.loads(Path("schemas/character-intermediate-format-1.0.schema.json").read_text("utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(schema["properties"]["format"]["const"], "CIF")
 
     def test_rejects_missing_parent(self):
         doc = {"format":"CIF","version":"1.0.0","id":"test:1","metadata":{"name":"Test"},
