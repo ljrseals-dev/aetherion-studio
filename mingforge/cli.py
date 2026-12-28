@@ -7,6 +7,7 @@ from .renderer import render
 from .optimizer import search
 from .ming_adapter import MingCLI, TEXT_MODEL, LAYER_MODEL
 from .ideogram_adapter import IdeogramCLI
+from .typography import LAYOUTS, typeset
 from .layer_package import package_layer_outputs
 from .llama_wrapper import LlamaDesignClient, LlamaConfig
 from .studio import init_project, save_brief, save_plan
@@ -57,6 +58,9 @@ def main():
     mr.add_argument("--input",required=True); mr.add_argument("--out",required=True); mr.add_argument("--threshold",type=int); mr.add_argument("--feather",type=float,default=0.0); mr.add_argument("--invert",action="store_true")
     ma=sub.add_parser("mask-apply",help="Apply a same-size grayscale mask to an image alpha channel")
     ma.add_argument("--input",required=True); ma.add_argument("--mask",required=True); ma.add_argument("--out",required=True)
+    ty=sub.add_parser("typeset",help="Overlay three-level typography on a photo")
+    ty.add_argument("--photo",required=True); ty.add_argument("--spec",required=True); ty.add_argument("--out",required=True)
+    ty.add_argument("--layout",choices=sorted(LAYOUTS),default="spiral"); ty.add_argument("--mask")
     eo=sub.add_parser("export-ora",help="Package editable RGBA layers into an OpenRaster project")
     eo.add_argument("--layer",action="append",required=True,help="Layer in bottom-to-top order as NAME=PATH")
     eo.add_argument("--out",required=True)
@@ -160,6 +164,9 @@ def main():
             if "=" not in value: raise ValueError("--layer must be NAME=PATH")
             name,path=value.split("=",1); layers.append({"name":name,"path":path})
         print(json.dumps({"output":str(export_openraster(layers,a.out)),"layers":len(layers)},indent=2))
+    elif a.cmd=="typeset":
+        levels=json.loads(Path(a.spec).read_text(encoding="utf-8"))
+        print(json.dumps({"output":str(typeset(a.photo,levels,a.out,layout=a.layout,subject_mask=a.mask))},indent=2))
     elif a.cmd=="studio-init":
         manifest=init_project(a.project,a.title)
         print(json.dumps({"project":str(Path(a.project).resolve()),"manifest":manifest},indent=2))

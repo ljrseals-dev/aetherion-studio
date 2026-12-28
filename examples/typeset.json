@@ -1,0 +1,5 @@
+{
+  "headline": {"text": "Golden Hour", "case": "upper", "tracking": 40, "depth": "behind"},
+  "subhead": {"text": "Portraits reimagined", "case": "smallcaps", "tracking": 80},
+  "body": {"text": "Local-first visual production with editable layers, ready for your next campaign.", "leading": 1.45, "align": "justify"}
+}
