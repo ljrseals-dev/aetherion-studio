@@ -92,22 +92,14 @@ class MingCLI:
         elapsed = time.time() - before
         if proc.returncode:
             raise MingExecutionError(
-                f"Ming inference failed (exit {proc.returncode}).
-"
-                f"Command: {' '.join(cmd)}
-STDOUT:
-{proc.stdout}
-STDERR:
-{proc.stderr}"
+                f"Ming inference failed (exit {proc.returncode}).\\n"
+                f"Command: {' '.join(cmd)}\\nSTDOUT:\\n{proc.stdout}\\nSTDERR:\\n{proc.stderr}"
             )
         files = sorted(p for p in out.rglob("*.png") if p.is_file() and p.stat().st_mtime >= before - 1)
         if not files:
             raise MingExecutionError(
                 f"Ming CLI returned success but produced no PNG files in {out}. "
-                f"STDOUT:
-{proc.stdout}
-STDERR:
-{proc.stderr}"
+                f"STDOUT:\\n{proc.stdout}\\nSTDERR:\\n{proc.stderr}"
             )
         return MingResult(task, out, files, cmd, elapsed, proc.stdout, proc.stderr)
 
