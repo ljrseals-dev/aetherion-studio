@@ -144,7 +144,7 @@ def main():
     elif a.cmd=="generate":
         runner=MingCLI(a.ming_repo)
         result=runner.generate(a.prompt,a.out,model=a.model,width=a.width,height=a.height,steps=a.steps,cfg=a.cfg,seed=a.seed,
-                               attention=a.attention,offline=a.offline,revision=a.revision)
+                               attention=a.attention,offline=a.offline,revision=a.revision,device=a.device,device_map=a.device_map,num_gpus=a.num_gpus,dtype=a.dtype)
         print(json.dumps({"task":result.task,"files":[str(x) for x in result.files],"elapsed_seconds":result.elapsed_seconds,"command":result.command},indent=2))
     elif a.cmd=="ideogram-generate":
         result=IdeogramCLI(a.ideogram_repo).generate(
