@@ -18,6 +18,7 @@ from .model_catalog import DEFAULT_CACHE, fetch_model, list_models, search_updat
 from .model_install import install_direct3d_v3, DIRECT3D_V3_PROFILES
 from .download_jobs import start_download, list_download_jobs, get_download_job, control_download
 from .capabilities import list_capabilities, assess_hardware
+from .hardware import hardware_report
 from .distillation import evaluate_lora, filter_trajectories, train_lora
 
 def main():
@@ -33,6 +34,9 @@ def main():
     mg.add_argument("--steps",type=int,default=12); mg.add_argument("--cfg",type=float,default=1.0); mg.add_argument("--seed",type=int,default=42)
     mg.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
     mg.add_argument("--revision"); mg.add_argument("--offline",action="store_true"); mg.add_argument("--out",default="artifacts/ming-generation")
+    mg.add_argument("--device",default="cuda:0",help="Ming inference device: cpu, cuda, cuda:N, or mps")
+    mg.add_argument("--device-map",choices=("balanced","none","auto"),default="balanced",help="auto applies to the language model only; image modules remain on --device")
+    mg.add_argument("--num-gpus",type=int,default=1); mg.add_argument("--dtype",choices=("bfloat16","float16","float32"),default="bfloat16")
     ig=sub.add_parser("ideogram-generate",help="Generate or edit with the optional Ideogram 4.6 Dev backend")
     ig.add_argument("--ideogram-repo",required=True,help="Trusted checkout of ideogram-oss/ideogram4.6")
     ig.add_argument("--prompt",required=True); ig.add_argument("--out",default="artifacts/ideogram-generation.png")
@@ -48,11 +52,15 @@ def main():
     md.add_argument("--resolution",type=int,choices=(512,1024),default=512); md.add_argument("--steps",type=int,default=12); md.add_argument("--cfg",type=float,default=2.0)
     md.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
     md.add_argument("--revision"); md.add_argument("--offline",action="store_true"); md.add_argument("--out",default="artifacts/ming-layers")
+    md.add_argument("--device",default="cuda:0",help="Ming inference device: cpu, cuda, cuda:N, or mps")
+    md.add_argument("--device-map",choices=("balanced","none","auto"),default="balanced",help="auto applies to the language model only; image modules remain on --device")
+    md.add_argument("--num-gpus",type=int,default=1); md.add_argument("--dtype",choices=("bfloat16","float16","float32"),default="bfloat16")
     si=sub.add_parser("studio-init",help="Create a structured visual-design project workspace")
     si.add_argument("--project",required=True); si.add_argument("--title",required=True)
     sp=sub.add_parser("studio-plan",help="Ask the configured local Llama model for a structured visual production plan")
     sp.add_argument("--project",required=True); sp.add_argument("--brief",required=True)
     sp.add_argument("--aspect-ratio",default="16:9"); sp.add_argument("--output-target",default="high-quality visual design"); sp.add_argument("--llama-config",default="configs/llama32-1b-local.json")
+    sub.add_parser("hardware",help="Report CPU, RAM, CUDA, VRAM, Apple Silicon and MPS detection (not inference validation)")
     sub.add_parser("presets",help="List built-in visual direction presets")
     mr=sub.add_parser("mask-refine",help="Create a derived mask with optional threshold, feather and inversion")
     mr.add_argument("--input",required=True); mr.add_argument("--out",required=True); mr.add_argument("--threshold",type=int); mr.add_argument("--feather",type=float,default=0.0); mr.add_argument("--invert",action="store_true")
@@ -149,9 +157,11 @@ def main():
     elif a.cmd=="decompose":
         runner=MingCLI(a.ming_repo)
         result=runner.decompose(a.input_image,a.out,prompt=a.prompt,num_layers=a.num_layers,model=a.model,
-                                resolution=a.resolution,steps=a.steps,cfg=a.cfg,attention=a.attention,offline=a.offline,revision=a.revision)
+                                resolution=a.resolution,steps=a.steps,cfg=a.cfg,attention=a.attention,offline=a.offline,revision=a.revision,device=a.device,device_map=a.device_map,num_gpus=a.num_gpus,dtype=a.dtype)
         manifest=package_layer_outputs(result.files,Path(a.out)/"packaged")
         print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,"manifest":manifest,"command":result.command},indent=2))
+    elif a.cmd=="hardware":
+        print(json.dumps(hardware_report(),indent=2))
     elif a.cmd=="presets":
         print(json.dumps({name:get_preset(name) for name in sorted(PRESETS)},indent=2))
     elif a.cmd=="mask-refine":
