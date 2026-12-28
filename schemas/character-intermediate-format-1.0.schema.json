@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ljrseals-dev.github.io/character-intermediate-format/character-1.0.schema.json",
+  "title": "Character Intermediate Format 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "metadata", "coordinate_system", "units", "meshes", "skeleton", "materials", "textures", "animations", "provenance", "license"],
+  "properties": {
+    "format": {"const": "CIF"},
+    "version": {"const": "1.0.0"},
+    "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9._:-]+$"},
+    "metadata": {"type": "object", "additionalProperties": false, "required": ["name"], "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 256}, "author": {"type": "string", "maxLength": 256}, "source_format": {"type": "string", "maxLength": 64}, "extras": {"type": "object"}}},
+    "coordinate_system": {"type": "object", "additionalProperties": false, "required": ["handedness", "up", "forward"], "properties": {"handedness": {"enum": ["right", "left"]}, "up": {"enum": ["X", "Y", "Z", "-X", "-Y", "-Z"]}, "forward": {"enum": ["X", "Y", "Z", "-X", "-Y", "-Z"]}}},
+    "units": {"type": "object", "additionalProperties": false, "required": ["length", "meters_per_unit"], "properties": {"length": {"enum": ["meter", "centimeter", "millimeter", "custom"]}, "meters_per_unit": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000}}},
+    "meshes": {"type": "array", "maxItems": 4096, "items": {"type": "object", "required": ["id", "name", "primitives"], "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}, "primitives": {"type": "array", "maxItems": 4096, "items": {"type": "object", "required": ["mode", "attributes"], "properties": {"mode": {"type": "integer", "minimum": 0, "maximum": 6}, "attributes": {"type": "object"}, "indices": {"type": ["integer", "null"], "minimum": 0}, "material": {"type": ["string", "null"]}, "targets": {"type": "array"}}}}}}},
+    "skeleton": {"type": "object", "required": ["bones"], "properties": {"bones": {"type": "array", "maxItems": 4096, "items": {"type": "object", "required": ["id", "name", "parent", "translation", "rotation", "scale"], "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}, "parent": {"type": ["string", "null"]}, "translation": {"$ref": "#/$defs/vec3"}, "rotation": {"$ref": "#/$defs/vec4"}, "scale": {"$ref": "#/$defs/vec3"}}}}}},
+    "materials": {"type": "array", "maxItems": 4096, "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}, "base_color": {"$ref": "#/$defs/vec4"}, "metallic": {"type": "number"}, "roughness": {"type": "number"}, "extensions": {"type": "object"}}}},
+    "textures": {"type": "array", "maxItems": 4096, "items": {"type": "object", "required": ["id", "mime_type"], "properties": {"id": {"$ref": "#/$defs/id"}, "mime_type": {"type": "string"}, "uri": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "width": {"type": "integer", "minimum": 1, "maximum": 16384}, "height": {"type": "integer", "minimum": 1, "maximum": 16384}}}},
+    "animations": {"type": "array", "maxItems": 2048, "items": {"type": "object", "required": ["id", "name", "duration_seconds", "channels"], "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}, "duration_seconds": {"type": "number", "minimum": 0}, "channels": {"type": "array"}}}},
+    "morph_targets": {"type": "array", "maxItems": 65536, "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}, "mesh": {"type": "string"}, "primitive": {"type": "integer", "minimum": 0}, "accessors": {"type": "object"}}}},
+    "facial_expressions": {"type": "array", "items": {"type": "object"}},
+    "camera": {"type": ["object", "null"]},
+    "provenance": {"type": "object", "required": ["source_sha256"], "properties": {"source_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "source_uri": {"type": "string"}, "converter": {"type": "string"}}},
+    "license": {"type": "object", "required": ["status"], "properties": {"status": {"enum": ["known", "unknown", "restricted", "not_applicable"]}, "name": {"type": "string"}, "url": {"type": "string"}, "attribution": {"type": "string"}, "source_asset_licenses": {"type": "array", "items": {"type": "object"}}}},
+    "resources": {"type": "array", "maxItems": 65536, "items": {"type": "object", "required": ["id", "kind", "byte_length"], "properties": {"id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["buffer", "image", "mesh", "other"]}, "uri": {"type": "string"}, "byte_length": {"type": "integer", "minimum": 0, "maximum": 268435456}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}}
+  },
+  "$defs": {"id": {"type": "string", "minLength": 1, "maxLength": 128}, "vec3": {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}, {"type": "number"}], "minItems": 3, "maxItems": 3}, "vec4": {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}, {"type": "number"}, {"type": "number"}], "minItems": 4, "maxItems": 4}}
+}
