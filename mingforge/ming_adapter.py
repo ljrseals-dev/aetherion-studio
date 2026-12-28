@@ -41,7 +41,9 @@ class MingCLI:
              resolution: int = 512, steps: int = 12, cfg: float | None = None,
              seed: int | None = None, attention: str = "eager",
              extra_args: list[str] | None = None, offline: bool = False,
-             revision: str | None = None, device: str = "cuda:0",\n             device_map: str = "balanced", num_gpus: int = 1,\n             dtype: str = "bfloat16") -> MingResult:
+             revision: str | None = None, device: str = "cuda:0",
+             device_map: str = "balanced", num_gpus: int = 1,
+             dtype: str = "bfloat16") -> MingResult:
         out = Path(output_dir).expanduser().resolve()
         out.mkdir(parents=True, exist_ok=True)
         cmd = [self.python, str(self.repo / "infer.py"), "--model", model, "--task", task]
@@ -77,7 +79,8 @@ class MingCLI:
             raise ValueError("num_gpus must be positive")
         if dtype not in ("bfloat16", "float16", "float32"):
             raise ValueError("dtype must be bfloat16, float16, or float32")
-        cmd += ["--steps", str(steps), "--attn-implementation", attention, "--output-dir", str(out),\n                "--device", device, "--device-map", device_map, "--num-gpus", str(num_gpus), "--dtype", dtype]
+        cmd += ["--steps", str(steps), "--attn-implementation", attention, "--output-dir", str(out),
+                "--device", device, "--device-map", device_map, "--num-gpus", str(num_gpus), "--dtype", dtype]
         if seed is not None: cmd += ["--seed", str(seed)]
         if extra_args: cmd += list(extra_args)
         before = time.time()
@@ -89,14 +92,22 @@ class MingCLI:
         elapsed = time.time() - before
         if proc.returncode:
             raise MingExecutionError(
-                f"Ming inference failed (exit {proc.returncode}).\n"
-                f"Command: {' '.join(cmd)}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+                f"Ming inference failed (exit {proc.returncode}).
+"
+                f"Command: {' '.join(cmd)}
+STDOUT:
+{proc.stdout}
+STDERR:
+{proc.stderr}"
             )
         files = sorted(p for p in out.rglob("*.png") if p.is_file() and p.stat().st_mtime >= before - 1)
         if not files:
             raise MingExecutionError(
                 f"Ming CLI returned success but produced no PNG files in {out}. "
-                f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+                f"STDOUT:
+{proc.stdout}
+STDERR:
+{proc.stderr}"
             )
         return MingResult(task, out, files, cmd, elapsed, proc.stdout, proc.stderr)
 
@@ -104,19 +115,25 @@ class MingCLI:
                  width: int = 1024, height: int = 1024, steps: int = 12,
                  cfg: float = 1.0, seed: int = 42,
                  attention: str = "eager", offline: bool = False,
-                 revision: str | None = None, device: str = "cuda:0",\n                 device_map: str = "balanced", num_gpus: int = 1,\n                 dtype: str = "bfloat16") -> MingResult:
+                 revision: str | None = None, device: str = "cuda:0",
+                 device_map: str = "balanced", num_gpus: int = 1,
+                 dtype: str = "bfloat16") -> MingResult:
         return self._run("text-to-image", model, output_dir, prompt=prompt, width=width,
                          height=height, steps=steps, cfg=cfg, seed=seed, attention=attention,
-                         offline=offline, revision=revision, device=device,\n                         device_map=device_map, num_gpus=num_gpus, dtype=dtype)
+                         offline=offline, revision=revision, device=device,
+                         device_map=device_map, num_gpus=num_gpus, dtype=dtype)
 
     def decompose(self, input_image: str | Path, output_dir: str | Path, *,
                   prompt: str | Path | None = None, num_layers: int | None = None,
                   model: str = LAYER_MODEL, resolution: int = 512, steps: int = 12,
                   cfg: float = 2.0, attention: str = "eager",
-                  offline: bool = False, revision: str | None = None,\n                  device: str = "cuda:0", device_map: str = "balanced",\n                  num_gpus: int = 1, dtype: str = "bfloat16") -> MingResult:
+                  offline: bool = False, revision: str | None = None,
+                  device: str = "cuda:0", device_map: str = "balanced",
+                  num_gpus: int = 1, dtype: str = "bfloat16") -> MingResult:
         if prompt is None and (num_layers is None or num_layers < 1):
             raise ValueError("provide a layer prompt or num_layers >= 1")
         if prompt is None: prompt = f"Decompose this image into {num_layers} layers."
         return self._run("layer-decompose", model, output_dir, prompt=prompt,
                          input_image=input_image, resolution=resolution, steps=steps,
-                         cfg=cfg, attention=attention, offline=offline, revision=revision,\n                         device=device, device_map=device_map, num_gpus=num_gpus, dtype=dtype)
+                         cfg=cfg, attention=attention, offline=offline, revision=revision,
+                         device=device, device_map=device_map, num_gpus=num_gpus, dtype=dtype)
