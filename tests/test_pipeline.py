@@ -42,17 +42,17 @@ def test_layer_package_creates_real_rgba_files(tmp_path):
 def test_ming_cli_invokes_official_infer_and_collects_outputs(tmp_path):
     repo=tmp_path/"Ming-Image"; repo.mkdir()
     (repo/"infer.py").write_text(
-        "import argparse\\nfrom pathlib import Path\\n"
-        "p=argparse.ArgumentParser()\\n"
-        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\\n"
-        "p.add_argument('--prompt'); p.add_argument('--input-image'); p.add_argument('--num-layers',type=int,default=1)\\n"
-        "p.add_argument('--output-dir',required=True); p.add_argument('--width',type=int); p.add_argument('--height',type=int)\\n"
-        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\\n"
-        "p.add_argument('--attn-implementation'); p.add_argument('--resolution',type=int); p.add_argument('--revision')\\n"
-        "p.add_argument('--local-files-only',action='store_true')\\n"
-        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\\n"
-        "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\\n"
-        "from PIL import Image\\nImage.new('RGBA',(a.width or 32,a.height or 32),(0,0,0,255)).save(out/'result.png')\\n"
+        "import argparse\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser()\n"
+        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\n"
+        "p.add_argument('--prompt'); p.add_argument('--input-image'); p.add_argument('--num-layers',type=int,default=1)\n"
+        "p.add_argument('--output-dir',required=True); p.add_argument('--width',type=int); p.add_argument('--height',type=int)\n"
+        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\n"
+        "p.add_argument('--attn-implementation'); p.add_argument('--resolution',type=int); p.add_argument('--revision')\n"
+        "p.add_argument('--local-files-only',action='store_true')\n"
+        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\n"
+        "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
+        "from PIL import Image\nImage.new('RGBA',(a.width or 32,a.height or 32),(0,0,0,255)).save(out/'result.png')\n"
     )
     runner=MingCLI(repo)
     result=runner.generate("test prompt",tmp_path/"generated",width=64,height=64)
@@ -72,18 +72,18 @@ def test_missing_ming_repository_fails_explicitly(tmp_path):
 def test_ming_layer_decompose_invokes_real_task_and_packages_outputs(tmp_path):
     repo=tmp_path/"Ming-Image"; repo.mkdir()
     (repo/"infer.py").write_text(
-        "import argparse\\nfrom pathlib import Path\\n"
-        "p=argparse.ArgumentParser()\\n"
-        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\\n"
-        "p.add_argument('--prompt'); p.add_argument('--input-image'); p.add_argument('--num-layers',type=int,default=1)\\n"
-        "p.add_argument('--output-dir',required=True); p.add_argument('--resolution',type=int)\\n"
-        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\\n"
-        "p.add_argument('--attn-implementation'); p.add_argument('--revision'); p.add_argument('--local-files-only',action='store_true')\\n"
-        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\\n"
-        "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\\n"
-        "from PIL import Image\\n"
-        "Image.new('RGBA',(40,30),(255,0,0,128)).save(out/'layer_01.png')\\n"
-        "Image.new('RGBA',(40,30),(0,0,255,255)).save(out/'layer_02.png')\\n"
+        "import argparse\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser()\n"
+        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\n"
+        "p.add_argument('--prompt'); p.add_argument('--input-image'); p.add_argument('--num-layers',type=int,default=1)\n"
+        "p.add_argument('--output-dir',required=True); p.add_argument('--resolution',type=int)\n"
+        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\n"
+        "p.add_argument('--attn-implementation'); p.add_argument('--revision'); p.add_argument('--local-files-only',action='store_true')\n"
+        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\n"
+        "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
+        "from PIL import Image\n"
+        "Image.new('RGBA',(40,30),(255,0,0,128)).save(out/'layer_01.png')\n"
+        "Image.new('RGBA',(40,30),(0,0,255,255)).save(out/'layer_02.png')\n"
     )
     source=tmp_path/"source.png"; Image.new("RGB",(40,30),"white").save(source)
     runner=MingCLI(repo)
