@@ -41,7 +41,7 @@ def make_fixture(tmp_path, *, license_id="MIT", revision=REVISION, approval_stat
 
 
 def verify(checkpoint, manifest_path, *, expected_digest=None, accepted=("MIT",), revision=REVISION):
-    digest = expected_digest or sha256(manifest_path.read_bytes()).hexdigest()
+    digest = expected_digest or (sha256(manifest_path.read_bytes()).hexdigest() if manifest_path.exists() else "0" * 64)
     return verify_checkpoint_manifest(
         manifest_path,
         checkpoint,
