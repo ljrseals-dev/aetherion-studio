@@ -97,3 +97,78 @@ aetherion generate --revision <40-character-model-commit-sha> \\
 ```
 
 The revision is recorded in `inference-evidence.json`. This commit pin makes the checkpoint reference immutable, but it is not a substitute for approving the checkpoint's license or recording SHA-256 hashes of the actual downloaded weight files. Those checks remain required before a checkpoint is approved for production use.
+
+
+## Checkpoint byte-integrity and approval gate
+
+Production Ming inference now requires a **materialized local checkpoint directory**, an approval manifest stored outside that directory, the manifest's independently pinned SHA-256, and an explicit accepted-license allowlist. The adapter verifies the exact file inventory and every file's size and SHA-256 before starting the upstream process, passes that verified local directory as upstream `--model`, then verifies it again after inference. A changed checkpoint prevents an accepted evidence record.
+
+The manifest records:
+
+- Model repository ID, immutable 40-character revision, variant, and task.
+- Every regular checkpoint file's relative path, size, and SHA-256.
+- License identifier and HTTPS source reference.
+- Explicit approval status, approval authority, approval timestamp, and manifest creation timestamp.
+
+The manifest is **not self-authenticating**. Keep its SHA-256 in a separate trusted location and supply that digest to every verification/inference command. If the manifest changes, its pinned digest no longer matches. This trust-anchor design does not provide a digital signature or prove that the named approver had legal authority; organizations needing cryptographic approval should sign the manifest through their own key-management process.
+
+### Materialize and review before approval
+
+Do not point the production adapter at a mutable Hub ID or an unverified Hub cache snapshot. Materialize the exact pinned snapshot into a dedicated local directory containing regular files (not symlinks). The verifier rejects symlinks, missing files, extra files, and altered bytes. Keep the manifest outside the checkpoint directory.
+
+Review the model card and full license terms for the exact model and revision. The model catalog's license label is descriptive metadata, not approval. Do not use `MIT` or any other license identifier merely because it appears in the catalog; supply the identifier only after reviewing the authoritative license source and obtaining the required approval.
+
+### Create the approval manifest
+
+The following is an example workflow; replace all placeholders and timestamps with verified values. The `--approve-license` flag is an explicit operator attestation, not an automated legal review.
+
+```bash
+aetherion checkpoint-manifest \
+  --checkpoint-dir /models/ming-design-materialized \
+  --model-id inclusionAI/Ming-Image-0.2-Design \
+  --revision <40-character-model-commit-sha> \
+  --variant design \
+  --task text-to-image \
+  --license-id <reviewed-license-identifier> \
+  --license-source-url <https-license-source-url> \
+  --approved-by <approval-authority> \
+  --approved-at <ISO-8601-time-with-timezone> \
+  --created-at <ISO-8601-time-with-timezone> \
+  --approve-license \
+  --out approvals/ming-design-manifest.json
+```
+
+The command measures actual local file bytes and prints the manifest SHA-256. Record that digest outside the checkpoint directory and manifest (for example, in a reviewed deployment configuration). Never invent or copy hashes from a different snapshot.
+
+Verify the approval manifest before inference:
+
+```bash
+aetherion checkpoint-verify \
+  --checkpoint-dir /models/ming-design-materialized \
+  --manifest approvals/ming-design-manifest.json \
+  --manifest-sha256 <pinned-manifest-sha256> \
+  --model-id inclusionAI/Ming-Image-0.2-Design \
+  --revision <same-40-character-model-commit-sha> \
+  --task text-to-image \
+  --accepted-license <reviewed-license-identifier>
+```
+
+### Run generation with the verified snapshot
+
+```bash
+aetherion generate \
+  --model inclusionAI/Ming-Image-0.2-Design \
+  --revision <same-40-character-model-commit-sha> \
+  --checkpoint-dir /models/ming-design-materialized \
+  --checkpoint-manifest approvals/ming-design-manifest.json \
+  --checkpoint-manifest-sha256 <pinned-manifest-sha256> \
+  --accepted-license <reviewed-license-identifier> \
+  --prompt "A product design study" \
+  --out artifacts/ming-generation
+```
+
+For layer decomposition, create a separate manifest for the exact `inclusionAI/Ming-Image-0.2-Design-Layer` snapshot with task `layer-decompose`, then supply that manifest and its own pinned digest to `aetherion decompose`.
+
+The inference evidence records the verified manifest digest and the verified checkpoint file inventory. The pre/post checks reduce the risk of a checkpoint changing during execution, but the local checkpoint directory must remain under trusted, non-concurrent control for the duration of the run. The manifest and digest do not prove image quality, model-card authenticity, legal compliance, or GPU compatibility.
+
+A manifest can be generated only after a human has reviewed and explicitly attested to the license approval. A valid manifest with a license identifier is accepted only when that identifier is also explicitly included in the runtime `--accepted-license` allowlist.

@@ -15,6 +15,8 @@ import time
 
 from PIL import Image
 
+from .checkpoint_integrity import verify_checkpoint_manifest
+
 TEXT_MODEL = "inclusionAI/Ming-Image-0.2-Design"
 LAYER_MODEL = "inclusionAI/Ming-Image-0.2-Design-Layer"
 PINNED_UPSTREAM_COMMIT = "041945f5c36d20cbf0fc6debc0a810a747e19644"
@@ -136,18 +138,37 @@ class MingCLI:
         revision: str | None = None, device: str = "cuda:0",
         device_map: str = "balanced", num_gpus: int = 1,
         dtype: str = "bfloat16",
+        checkpoint_manifest: str | Path | None = None,
+        checkpoint_dir: str | Path | None = None,
+        checkpoint_manifest_sha256: str | None = None,
+        accepted_licenses: set[str] | frozenset[str] | None = None,
     ) -> MingResult:
         if self.expected_upstream_commit is not None:
             if not revision or not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
                 raise ValueError("production Ming inference requires an immutable 40-character model commit revision via --revision")
         source_revision = _upstream_revision(self.repo, self.expected_upstream_commit)
+        supplied = (checkpoint_manifest is not None, checkpoint_dir is not None,
+                    checkpoint_manifest_sha256 is not None, accepted_licenses is not None)
+        checkpoint_verification = None
+        if any(supplied) and not all(supplied):
+            raise ValueError("checkpoint manifest, directory, pinned manifest SHA-256, and accepted license policy must be supplied together")
+        if self.expected_upstream_commit is not None and not all(supplied):
+            raise MingExecutionError("production Ming inference requires a verified local checkpoint manifest, directory, pinned manifest SHA-256, and explicit accepted license policy")
+        if all(supplied):
+            checkpoint_verification = verify_checkpoint_manifest(
+                checkpoint_manifest, checkpoint_dir,
+                expected_manifest_sha256=checkpoint_manifest_sha256,
+                expected_model_id=model, expected_revision=revision,
+                expected_task=task, accepted_licenses=accepted_licenses,
+            )
+        checkpoint_root = Path(checkpoint_dir).expanduser().resolve() if checkpoint_verification else None
         out = Path(output_dir).expanduser().resolve()
         out.mkdir(parents=True, exist_ok=True)
         previous = {
             path: (path.stat().st_mtime_ns, path.stat().st_size, path.stat().st_ino)
             for path in out.rglob("*.png") if path.is_file()
         }
-        cmd = [self.python, str(self.repo / "infer.py"), "--model", model, "--task", task]
+        cmd = [self.python, str(self.repo / "infer.py"), "--model", str(checkpoint_root) if checkpoint_root else model, "--task", task]
         prompt_hash = None
         if prompt is not None:
             prompt_path = Path(prompt).expanduser()
@@ -219,6 +240,15 @@ class MingCLI:
                 f"Ming inference failed (exit {proc.returncode}).\n"
                 f"Command: {' '.join(cmd)}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
             )
+        if checkpoint_verification is not None:
+            post_run = verify_checkpoint_manifest(
+                checkpoint_manifest, checkpoint_dir,
+                expected_manifest_sha256=checkpoint_manifest_sha256,
+                expected_model_id=model, expected_revision=revision,
+                expected_task=task, accepted_licenses=accepted_licenses,
+            )
+            if post_run != checkpoint_verification:
+                raise MingExecutionError("checkpoint contents changed during inference; refusing to record accepted outputs")
         candidates = sorted(path for path in out.rglob("*.png") if path.is_file())
         files = [
             path for path in candidates
@@ -242,6 +272,7 @@ class MingCLI:
             "task": task,
             "model": model,
             "model_revision": revision,
+            "checkpoint_verification": checkpoint_verification,
             "upstream_repository": "https://github.com/inclusionAI/Ming-Image",
             "upstream_commit": source_revision,
             "pinned_upstream_commit": self.expected_upstream_commit,
@@ -276,11 +307,17 @@ class MingCLI:
         cfg: float = 1.0, seed: int = 42, attention: str = "eager",
         offline: bool = False, revision: str | None = None, device: str = "cuda:0",
         device_map: str = "balanced", num_gpus: int = 1, dtype: str = "bfloat16",
+        checkpoint_manifest: str | Path | None = None,
+        checkpoint_dir: str | Path | None = None,
+        checkpoint_manifest_sha256: str | None = None,
+        accepted_licenses: set[str] | frozenset[str] | None = None,
     ) -> MingResult:
         return self._run(
             "text-to-image", model, output_dir, prompt=prompt, width=width, height=height,
             steps=steps, cfg=cfg, seed=seed, attention=attention, offline=offline,
             revision=revision, device=device, device_map=device_map, num_gpus=num_gpus, dtype=dtype,
+            checkpoint_manifest=checkpoint_manifest, checkpoint_dir=checkpoint_dir,
+            checkpoint_manifest_sha256=checkpoint_manifest_sha256, accepted_licenses=accepted_licenses,
         )
 
     def decompose(
@@ -290,6 +327,10 @@ class MingCLI:
         cfg: float = 2.0, attention: str = "eager", offline: bool = False,
         revision: str | None = None, device: str = "cuda:0",
         device_map: str = "balanced", num_gpus: int = 1, dtype: str = "bfloat16",
+        checkpoint_manifest: str | Path | None = None,
+        checkpoint_dir: str | Path | None = None,
+        checkpoint_manifest_sha256: str | None = None,
+        accepted_licenses: set[str] | frozenset[str] | None = None,
     ) -> MingResult:
         if prompt is None and (num_layers is None or num_layers < 1):
             raise ValueError("provide a layer prompt or num_layers >= 1")
@@ -299,4 +340,6 @@ class MingCLI:
             "layer-decompose", model, output_dir, prompt=prompt, input_image=input_image,
             resolution=resolution, steps=steps, cfg=cfg, attention=attention, offline=offline,
             revision=revision, device=device, device_map=device_map, num_gpus=num_gpus, dtype=dtype,
+            checkpoint_manifest=checkpoint_manifest, checkpoint_dir=checkpoint_dir,
+            checkpoint_manifest_sha256=checkpoint_manifest_sha256, accepted_licenses=accepted_licenses,
         )

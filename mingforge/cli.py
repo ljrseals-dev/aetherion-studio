@@ -1,11 +1,13 @@
 from __future__ import annotations
 import argparse, json
+from hashlib import sha256
 from pathlib import Path
 from .offline_llm import SimulatedOfflineLLM
 from .schemas import PipelineWeights
 from .renderer import render
 from .optimizer import search
 from .ming_adapter import MingCLI, TEXT_MODEL, LAYER_MODEL
+from .checkpoint_integrity import build_checkpoint_manifest, verify_checkpoint_manifest
 from .ideogram_adapter import IdeogramCLI
 from .typography import LAYOUTS, typeset
 from .layer_package import package_layer_outputs
@@ -33,7 +35,11 @@ def main():
     mg.add_argument("--prompt",required=True); mg.add_argument("--width",type=int,default=1024); mg.add_argument("--height",type=int,default=1024)
     mg.add_argument("--steps",type=int,default=12); mg.add_argument("--cfg",type=float,default=1.0); mg.add_argument("--seed",type=int,default=42)
     mg.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
-    mg.add_argument("--revision",required=True,help="Immutable 40-character Hugging Face model commit SHA") ; mg.add_argument("--offline",action="store_true"); mg.add_argument("--out",default="artifacts/ming-generation")
+    mg.add_argument("--revision",required=True,help="Immutable 40-character Hugging Face model commit SHA")
+    mg.add_argument("--checkpoint-dir",required=True,help="Materialized local checkpoint directory whose bytes are verified before loading")
+    mg.add_argument("--checkpoint-manifest",required=True); mg.add_argument("--checkpoint-manifest-sha256",required=True)
+    mg.add_argument("--accepted-license",action="append",required=True,help="Explicit deployment license allowlist; repeat for multiple identifiers")
+    mg.add_argument("--offline",action="store_true"); mg.add_argument("--out",default="artifacts/ming-generation")
     mg.add_argument("--device",default="cuda:0",help="Ming inference device: cpu, cuda, cuda:N, or mps")
     mg.add_argument("--device-map",choices=("balanced","none","auto"),default="balanced",help="auto applies to the language model only; image modules remain on --device")
     mg.add_argument("--num-gpus",type=int,default=1); mg.add_argument("--dtype",choices=("bfloat16","float16","float32"),default="bfloat16")
@@ -51,10 +57,27 @@ def main():
     md.add_argument("--input-image",required=True); md.add_argument("--prompt"); md.add_argument("--num-layers",type=int)
     md.add_argument("--resolution",type=int,choices=(512,1024),default=512); md.add_argument("--steps",type=int,default=12); md.add_argument("--cfg",type=float,default=2.0)
     md.add_argument("--attention",choices=("eager","flash_attention_2","sdpa"),default="eager")
-    md.add_argument("--revision",required=True,help="Immutable 40-character Hugging Face model commit SHA") ; md.add_argument("--offline",action="store_true"); md.add_argument("--out",default="artifacts/ming-layers")
+    md.add_argument("--revision",required=True,help="Immutable 40-character Hugging Face model commit SHA")
+    md.add_argument("--checkpoint-dir",required=True,help="Materialized local checkpoint directory whose bytes are verified before loading")
+    md.add_argument("--checkpoint-manifest",required=True); md.add_argument("--checkpoint-manifest-sha256",required=True)
+    md.add_argument("--accepted-license",action="append",required=True,help="Explicit deployment license allowlist; repeat for multiple identifiers")
+    md.add_argument("--offline",action="store_true"); md.add_argument("--out",default="artifacts/ming-layers")
     md.add_argument("--device",default="cuda:0",help="Ming inference device: cpu, cuda, cuda:N, or mps")
     md.add_argument("--device-map",choices=("balanced","none","auto"),default="balanced",help="auto applies to the language model only; image modules remain on --device")
     md.add_argument("--num-gpus",type=int,default=1); md.add_argument("--dtype",choices=("bfloat16","float16","float32"),default="bfloat16")
+    cm=sub.add_parser("checkpoint-manifest",help="Measure local checkpoint files and write an operator-approved integrity manifest")
+    cm.add_argument("--checkpoint-dir",required=True); cm.add_argument("--model-id",required=True)
+    cm.add_argument("--revision",required=True); cm.add_argument("--variant",required=True)
+    cm.add_argument("--task",required=True,choices=("text-to-image","layer-decompose"))
+    cm.add_argument("--license-id",required=True); cm.add_argument("--license-source-url",required=True)
+    cm.add_argument("--approved-by",required=True); cm.add_argument("--approved-at",required=True)
+    cm.add_argument("--created-at",required=True); cm.add_argument("--out",required=True)
+    cm.add_argument("--approve-license",action="store_true",required=True,help="Explicitly attest that the referenced license was reviewed and approved")
+    cv=sub.add_parser("checkpoint-verify",help="Verify a checkpoint manifest, pinned manifest digest, license policy and exact file inventory")
+    cv.add_argument("--checkpoint-dir",required=True); cv.add_argument("--manifest",required=True)
+    cv.add_argument("--manifest-sha256",required=True); cv.add_argument("--model-id",required=True)
+    cv.add_argument("--revision",required=True); cv.add_argument("--task",required=True,choices=("text-to-image","layer-decompose"))
+    cv.add_argument("--accepted-license",action="append",required=True)
     si=sub.add_parser("studio-init",help="Create a structured visual-design project workspace")
     si.add_argument("--project",required=True); si.add_argument("--title",required=True)
     sp=sub.add_parser("studio-plan",help="Ask the configured local Llama model for a structured visual production plan")
@@ -118,6 +141,27 @@ def main():
     for action in ("pause","resume","stop","cancel"):
         control=model_sub.add_parser(action,help=f"{action.title()} a model download job"); control.add_argument("job_id")
     a=p.parse_args()
+    if a.cmd=="checkpoint-manifest":
+        manifest=build_checkpoint_manifest(
+            a.checkpoint_dir, model_id=a.model_id, revision=a.revision, variant=a.variant,
+            task=a.task, license_id=a.license_id, license_source_url=a.license_source_url,
+            approved_by=a.approved_by, approved_at=a.approved_at, created_at=a.created_at,
+        )
+        out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
+        payload=(json.dumps(manifest,indent=2,sort_keys=True)+"\n").encode("utf-8")
+        out.write_bytes(payload)
+        print(json.dumps({"manifest":str(out),"manifest_sha256":sha256(payload).hexdigest(),
+                          "checkpoint_file_count":len(manifest["checkpoint_files"]),
+                          "approval_status":manifest["approval"]["status"]},indent=2))
+        return
+    if a.cmd=="checkpoint-verify":
+        result=verify_checkpoint_manifest(
+            a.manifest,a.checkpoint_dir,expected_manifest_sha256=a.manifest_sha256,
+            expected_model_id=a.model_id,expected_revision=a.revision,expected_task=a.task,
+            accepted_licenses=set(a.accepted_license),
+        )
+        print(json.dumps(result,indent=2))
+        return
     if a.cmd=="capabilities":
         print(json.dumps(assess_hardware(a.vram_gb) if a.vram_gb is not None else {"models":list_capabilities(),"hardware":assess_hardware(None)},indent=2))
         return
@@ -144,7 +188,9 @@ def main():
     elif a.cmd=="generate":
         runner=MingCLI(a.ming_repo)
         result=runner.generate(a.prompt,a.out,model=a.model,width=a.width,height=a.height,steps=a.steps,cfg=a.cfg,seed=a.seed,
-                               attention=a.attention,offline=a.offline,revision=a.revision,device=a.device,device_map=a.device_map,num_gpus=a.num_gpus,dtype=a.dtype)
+                               attention=a.attention,offline=a.offline,revision=a.revision,device=a.device,device_map=a.device_map,num_gpus=a.num_gpus,dtype=a.dtype,
+                               checkpoint_manifest=a.checkpoint_manifest,checkpoint_dir=a.checkpoint_dir,
+                               checkpoint_manifest_sha256=a.checkpoint_manifest_sha256,accepted_licenses=set(a.accepted_license))
         print(json.dumps({"task":result.task,"files":[str(x) for x in result.files],"elapsed_seconds":result.elapsed_seconds,"evidence":str(result.evidence_path),"command":result.command},indent=2))
     elif a.cmd=="ideogram-generate":
         result=IdeogramCLI(a.ideogram_repo).generate(
@@ -157,7 +203,9 @@ def main():
     elif a.cmd=="decompose":
         runner=MingCLI(a.ming_repo)
         result=runner.decompose(a.input_image,a.out,prompt=a.prompt,num_layers=a.num_layers,model=a.model,
-                                resolution=a.resolution,steps=a.steps,cfg=a.cfg,attention=a.attention,offline=a.offline,revision=a.revision,device=a.device,device_map=a.device_map,num_gpus=a.num_gpus,dtype=a.dtype)
+                                resolution=a.resolution,steps=a.steps,cfg=a.cfg,attention=a.attention,offline=a.offline,revision=a.revision,device=a.device,device_map=a.device_map,num_gpus=a.num_gpus,dtype=a.dtype,
+                                checkpoint_manifest=a.checkpoint_manifest,checkpoint_dir=a.checkpoint_dir,
+                                checkpoint_manifest_sha256=a.checkpoint_manifest_sha256,accepted_licenses=set(a.accepted_license))
         manifest=package_layer_outputs(result.files,Path(a.out)/"packaged")
         print(json.dumps({"task":result.task,"elapsed_seconds":result.elapsed_seconds,"evidence":str(result.evidence_path),"manifest":manifest,"command":result.command},indent=2))
     elif a.cmd=="hardware":
