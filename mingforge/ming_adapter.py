@@ -138,8 +138,8 @@ class MingCLI:
         dtype: str = "bfloat16",
     ) -> MingResult:
         if self.expected_upstream_commit is not None:
-            if not revision or not re.fullmatch(r\"[0-9a-fA-F]{40}\", revision):
-                raise ValueError(\"production Ming inference requires an immutable 40-character model commit revision via --revision\")
+            if not revision or not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
+                raise ValueError("production Ming inference requires an immutable 40-character model commit revision via --revision")
         source_revision = _upstream_revision(self.repo, self.expected_upstream_commit)
         out = Path(output_dir).expanduser().resolve()
         out.mkdir(parents=True, exist_ok=True)
