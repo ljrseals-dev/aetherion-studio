@@ -83,3 +83,17 @@ After a successful upstream process exit, the adapter accepts only newly created
 Each accepted run writes `inference-evidence.json` in the output directory. It records the task, model and model revision, verified upstream source commit, prompt/input-image hashes, execution parameters, runtime versions, command, exit status, elapsed time, output hashes, and captured stdout/stderr. The report explicitly does not claim image quality or hardware compatibility. A mocked test fixture may bypass source pin verification through the Python constructor's test-only `expected_upstream_commit=None`; the public CLI does not expose that bypass.
 
 This report proves that the configured subprocess returned success and that the listed output files passed structural PNG validation. It is not a substitute for a real GPU smoke test, visual review, or checkpoint/license approval.
+
+
+## Immutable checkpoint revision requirement
+
+Production Ming generation and layer-decomposition commands require `--revision` to be a full 40-character Hugging Face model commit SHA. Mutable branch names such as `main`, tags, omitted revisions, and abbreviated hashes are rejected before the upstream inference process starts. This pins the model repository revision independently from the already pinned Ming-Image source-code commit.
+
+Example (replace the placeholder with the reviewed commit SHA for the selected checkpoint):
+
+```bash
+aetherion generate --revision <40-character-model-commit-sha> \\
+  --prompt "A product design study" --out artifacts/ming-generation
+```
+
+The revision is recorded in `inference-evidence.json`. This commit pin makes the checkpoint reference immutable, but it is not a substitute for approving the checkpoint's license or recording SHA-256 hashes of the actual downloaded weight files. Those checks remain required before a checkpoint is approved for production use.
