@@ -71,3 +71,15 @@ Mark unavailable hardware and unexecuted configurations as **NOT RUN**. A hardwa
 Offline inference requires the complete model checkpoint and processor files to already exist locally. Use the adapter's `--offline` option to request local-files-only behavior. Aetherion does not silently download missing model weights during an offline generation request.
 
 Model downloads are separate user-initiated operations. Verify model hashes, source provenance, and license terms independently; a successful download does not approve a model for use.
+
+
+## Pinned-source and output acceptance gate
+
+Production adapter invocations require the Ming-Image checkout to be a clean Git worktree at upstream commit
+`041945f5c36d20cbf0fc6debc0a810a747e19644`. A missing Git revision, a different commit, or local modifications fail closed before the inference subprocess is started. This pins the inference code independently of the Hugging Face model revision supplied with `--revision`.
+
+After a successful upstream process exit, the adapter accepts only newly created or changed PNG files. It decodes and verifies each PNG, records its dimensions, mode, alpha-channel presence, byte size, and SHA-256, and checks that text-to-image dimensions match the request. Old files already present in the output directory are not treated as current-run outputs.
+
+Each accepted run writes `inference-evidence.json` in the output directory. It records the task, model and model revision, verified upstream source commit, prompt/input-image hashes, execution parameters, runtime versions, command, exit status, elapsed time, output hashes, and captured stdout/stderr. The report explicitly does not claim image quality or hardware compatibility. A mocked test fixture may bypass source pin verification through the Python constructor's test-only `expected_upstream_commit=None`; the public CLI does not expose that bypass.
+
+This report proves that the configured subprocess returned success and that the listed output files passed structural PNG validation. It is not a substitute for a real GPU smoke test, visual review, or checkpoint/license approval.
