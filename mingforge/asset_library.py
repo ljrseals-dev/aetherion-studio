@@ -155,7 +155,7 @@ class AssetLibrary:
                 "category": category,
             }
             with self._connect() as connection:
-                connection.execute(
+                cursor = connection.execute(
                     """INSERT OR IGNORE INTO assets
                     (asset_id, sha256, blob_path, display_name, extension, category,
                      media_type, byte_size, source_name, imported_utc, metadata_json)
@@ -164,9 +164,10 @@ class AssetLibrary:
                      extension, category, media_type, byte_size, prefix, imported,
                      json.dumps(metadata, ensure_ascii=False, sort_keys=True)),
                 )
+                inserted = cursor.rowcount == 1
                 row = connection.execute("SELECT * FROM assets WHERE sha256 = ?", (sha,)).fetchone()
             result = self._row_to_dict(row)
-            result["duplicate"] = result["imported_utc"] != imported
+            result["duplicate"] = not inserted
             return result
         except OSError as exc:
             raise AssetImportError(f"asset import failed: {exc}") from exc
