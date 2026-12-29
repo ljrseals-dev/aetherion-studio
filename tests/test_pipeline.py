@@ -109,15 +109,15 @@ def test_ming_layer_decompose_invokes_real_task_and_packages_outputs(tmp_path):
 def test_ming_cli_rejects_invalid_png_output(tmp_path):
     repo=tmp_path/"Ming-Image"; repo.mkdir()
     (repo/"infer.py").write_text(
-        "import argparse\\nfrom pathlib import Path\\n"
-        "p=argparse.ArgumentParser()\\n"
-        "p.add_argument('--model'); p.add_argument('--task'); p.add_argument('--prompt')\\n"
-        "p.add_argument('--output-dir'); p.add_argument('--width',type=int); p.add_argument('--height',type=int)\\n"
-        "p.add_argument('--steps'); p.add_argument('--cfg'); p.add_argument('--seed')\\n"
-        "p.add_argument('--attn-implementation'); p.add_argument('--device'); p.add_argument('--device-map')\\n"
-        "p.add_argument('--num-gpus'); p.add_argument('--dtype')\\n"
-        "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\\n"
-        "(out/'not-an-image.png').write_text('not a png')\\n"
+        "import argparse\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser()\n"
+        "p.add_argument('--model'); p.add_argument('--task'); p.add_argument('--prompt')\n"
+        "p.add_argument('--output-dir'); p.add_argument('--width',type=int); p.add_argument('--height',type=int)\n"
+        "p.add_argument('--steps'); p.add_argument('--cfg'); p.add_argument('--seed')\n"
+        "p.add_argument('--attn-implementation'); p.add_argument('--device'); p.add_argument('--device-map')\n"
+        "p.add_argument('--num-gpus'); p.add_argument('--dtype')\n"
+        "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
+        "(out/'not-an-image.png').write_text('not a png')\n"
     )
     with pytest.raises(MingExecutionError, match="unreadable PNG"):
         MingCLI(repo, expected_upstream_commit=None).generate(
