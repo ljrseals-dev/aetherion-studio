@@ -50,6 +50,7 @@ def test_ming_cli_invokes_official_infer_and_collects_outputs(tmp_path):
         "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\n"
         "p.add_argument('--attn-implementation'); p.add_argument('--resolution',type=int); p.add_argument('--revision')\n"
         "p.add_argument('--local-files-only',action='store_true')\n"
+        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\n"
         "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
         "from PIL import Image\nImage.new('RGBA',(a.width or 32,a.height or 32),(0,0,0,255)).save(out/'result.png')\n"
     )
@@ -57,6 +58,10 @@ def test_ming_cli_invokes_official_infer_and_collects_outputs(tmp_path):
     result=runner.generate("test prompt",tmp_path/"generated",width=64,height=64)
     assert result.task == "text-to-image"
     assert len(result.files)==1 and result.files[0].name=="result.png"
+    assert "cuda:0" == result.command[result.command.index("--device") + 1]
+    assert "balanced" == result.command[result.command.index("--device-map") + 1]
+    assert "1" == result.command[result.command.index("--num-gpus") + 1]
+    assert "bfloat16" == result.command[result.command.index("--dtype") + 1]
     assert "--seed" in result.command
 
 def test_missing_ming_repository_fails_explicitly(tmp_path):
@@ -74,6 +79,7 @@ def test_ming_layer_decompose_invokes_real_task_and_packages_outputs(tmp_path):
         "p.add_argument('--output-dir',required=True); p.add_argument('--resolution',type=int)\n"
         "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\n"
         "p.add_argument('--attn-implementation'); p.add_argument('--revision'); p.add_argument('--local-files-only',action='store_true')\n"
+        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\n"
         "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
         "from PIL import Image\n"
         "Image.new('RGBA',(40,30),(255,0,0,128)).save(out/'layer_01.png')\n"
@@ -84,6 +90,10 @@ def test_ming_layer_decompose_invokes_real_task_and_packages_outputs(tmp_path):
     result=runner.decompose(source,tmp_path/"layers",num_layers=2)
     assert result.task=="layer-decompose"
     assert "--task" in result.command and "layer-decompose" in result.command
+    assert "cuda:0" == result.command[result.command.index("--device") + 1]
+    assert "balanced" == result.command[result.command.index("--device-map") + 1]
+    assert "1" == result.command[result.command.index("--num-gpus") + 1]
+    assert "bfloat16" == result.command[result.command.index("--dtype") + 1]
     manifest=package_layer_outputs(result.files,tmp_path/"layers"/"packaged")
     assert manifest["layer_count"]==2
     assert (tmp_path/"layers"/"packaged"/"layer_02.png").is_file()
