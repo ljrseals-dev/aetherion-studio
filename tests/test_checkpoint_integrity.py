@@ -169,18 +169,18 @@ def test_ming_adapter_verifies_and_loads_the_exact_local_snapshot(tmp_path):
     upstream = tmp_path / "Ming-Image"
     upstream.mkdir()
     (upstream / "infer.py").write_text(
-        "import argparse\\nfrom pathlib import Path\\n"
-        "p=argparse.ArgumentParser()\\n"
-        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\\n"
-        "p.add_argument('--prompt'); p.add_argument('--output-dir',required=True)\\n"
-        "p.add_argument('--width',type=int); p.add_argument('--height',type=int)\\n"
-        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\\n"
-        "p.add_argument('--attn-implementation'); p.add_argument('--revision')\\n"
-        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\\n"
-        "a=p.parse_args(); assert Path(a.model).resolve().is_dir()\\n"
-        "from PIL import Image\\n"
-        "out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\\n"
-        "Image.new('RGB',(a.width,a.height),'white').save(out/'generated.png')\\n",
+        "import argparse\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser()\n"
+        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\n"
+        "p.add_argument('--prompt'); p.add_argument('--output-dir',required=True)\n"
+        "p.add_argument('--width',type=int); p.add_argument('--height',type=int)\n"
+        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\n"
+        "p.add_argument('--attn-implementation'); p.add_argument('--revision')\n"
+        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\n"
+        "a=p.parse_args(); assert Path(a.model).resolve().is_dir()\n"
+        "from PIL import Image\n"
+        "out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
+        "Image.new('RGB',(a.width,a.height),'white').save(out/'generated.png')\n",
         encoding="utf-8",
     )
     result = MingCLI(upstream, expected_upstream_commit=None).generate(
