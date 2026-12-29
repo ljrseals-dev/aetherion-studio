@@ -4,6 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from PIL import Image
+
+from mingforge.ming_adapter import MingCLI
 from mingforge.checkpoint_integrity import (
     CheckpointVerificationError,
     build_checkpoint_manifest,
@@ -125,8 +128,9 @@ def test_invalid_sha256_rejected(tmp_path):
     data = json.loads(manifest.read_text())
     data["checkpoint_files"][0]["sha256"] = "not-a-hash"
     manifest.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(CheckpointVerificationError, match="pinned trust anchor"):
-        verify(checkpoint, manifest, expected_digest="0" * 64)
+    altered_digest = sha256(manifest.read_bytes()).hexdigest()
+    with pytest.raises(CheckpointVerificationError, match="invalid SHA-256"):
+        verify(checkpoint, manifest, expected_digest=altered_digest)
 
 
 def test_license_not_in_explicit_policy_rejected(tmp_path):
@@ -156,3 +160,43 @@ def test_checkpoint_symlink_rejected(tmp_path):
     (checkpoint / "linked.bin").symlink_to(outside)
     with pytest.raises(CheckpointVerificationError, match="symlinks"):
         verify(checkpoint, manifest)
+
+
+
+def test_ming_adapter_verifies_and_loads_the_exact_local_snapshot(tmp_path):
+    checkpoint, manifest = make_fixture(tmp_path)
+    manifest_digest = sha256(manifest.read_bytes()).hexdigest()
+    upstream = tmp_path / "Ming-Image"
+    upstream.mkdir()
+    (upstream / "infer.py").write_text(
+        "import argparse\\nfrom pathlib import Path\\n"
+        "p=argparse.ArgumentParser()\\n"
+        "p.add_argument('--model',required=True); p.add_argument('--task',required=True)\\n"
+        "p.add_argument('--prompt'); p.add_argument('--output-dir',required=True)\\n"
+        "p.add_argument('--width',type=int); p.add_argument('--height',type=int)\\n"
+        "p.add_argument('--steps',type=int); p.add_argument('--cfg',type=float); p.add_argument('--seed',type=int)\\n"
+        "p.add_argument('--attn-implementation'); p.add_argument('--revision')\\n"
+        "p.add_argument('--device'); p.add_argument('--device-map'); p.add_argument('--num-gpus',type=int); p.add_argument('--dtype')\\n"
+        "a=p.parse_args(); assert Path(a.model).resolve().is_dir()\\n"
+        "from PIL import Image\\n"
+        "out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\\n"
+        "Image.new('RGB',(a.width,a.height),'white').save(out/'generated.png')\\n",
+        encoding="utf-8",
+    )
+    result = MingCLI(upstream, expected_upstream_commit=None).generate(
+        "fixture prompt",
+        tmp_path / "output",
+        model="inclusionAI/Ming-Image-0.2-Design",
+        revision=REVISION,
+        width=64,
+        height=64,
+        checkpoint_manifest=manifest,
+        checkpoint_dir=checkpoint,
+        checkpoint_manifest_sha256=manifest_digest,
+        accepted_licenses={"MIT"},
+    )
+    evidence = json.loads(result.evidence_path.read_text(encoding="utf-8"))
+    model_arg = result.command[result.command.index("--model") + 1]
+    assert Path(model_arg).resolve() == checkpoint.resolve()
+    assert evidence["checkpoint_verification"]["status"] == "verified"
+    assert evidence["checkpoint_verification"]["manifest_sha256"] == manifest_digest
