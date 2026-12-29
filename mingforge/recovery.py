@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -98,7 +99,7 @@ class RecoveryStore:
         unsigned = dict(payload)
         unsigned.pop("sha256", None)
         expected = hashlib.sha256(_canonical(unsigned)).hexdigest()
-        if not isinstance(supplied, str) or not hashlib.compare_digest(supplied, expected):
+        if not isinstance(supplied, str) or not hmac.compare_digest(supplied, expected):
             raise RecoveryIntegrityError("autosave SHA-256 verification failed")
         if payload.get("project_id") != self.project.load()["project_id"]:
             raise RecoveryIntegrityError("autosave belongs to a different project")
@@ -154,7 +155,7 @@ class RecoveryStore:
             unsigned = dict(record)
             unsigned.pop("sha256", None)
             expected = hashlib.sha256(_canonical(unsigned)).hexdigest()
-            if not isinstance(supplied, str) or not __import__("hmac").compare_digest(supplied, expected):
+            if not isinstance(supplied, str) or not hmac.compare_digest(supplied, expected):
                 raise RecoveryIntegrityError(f"journal record {index} hash mismatch")
             if record.get("format") != JOURNAL_FORMAT or record.get("sequence") != index:
                 raise RecoveryIntegrityError(f"journal record {index} has invalid format or sequence")
