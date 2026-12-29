@@ -148,7 +148,7 @@ def main():
             approved_by=a.approved_by, approved_at=a.approved_at, created_at=a.created_at,
         )
         out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
-        payload=(json.dumps(manifest,indent=2,sort_keys=True)+"\\n").encode("utf-8")
+        payload=(json.dumps(manifest,indent=2,sort_keys=True)+"\n").encode("utf-8")
         out.write_bytes(payload)
         print(json.dumps({"manifest":str(out),"manifest_sha256":sha256(payload).hexdigest(),
                           "checkpoint_file_count":len(manifest["checkpoint_files"]),
