@@ -123,3 +123,13 @@ def test_ming_cli_rejects_invalid_png_output(tmp_path):
         MingCLI(repo, expected_upstream_commit=None).generate(
             "test", tmp_path/"invalid", width=64, height=64
         )
+
+
+def test_production_ming_requires_immutable_checkpoint_revision(tmp_path):
+    repo=tmp_path/"Ming-Image"; repo.mkdir()
+    (repo/"infer.py").write_text("raise SystemExit(0)\\n")
+    runner=MingCLI(repo)
+    with pytest.raises(ValueError, match="immutable 40-character model commit revision"):
+        runner.generate("test",tmp_path/"out",width=64,height=64)
+    with pytest.raises(ValueError, match="immutable 40-character model commit revision"):
+        runner.generate("test",tmp_path/"out",width=64,height=64,revision="main")
