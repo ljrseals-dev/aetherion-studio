@@ -56,7 +56,7 @@ def test_ming_adapter_forwards_device_placement_and_precision(tmp_path):
         "a=p.parse_args(); out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)\n"
         "from PIL import Image\nImage.new('RGBA',(a.width or 32,a.height or 32)).save(out/'result.png')\n"
     )
-    result = MingCLI(repo).generate("test", tmp_path / "out", width=64, height=64,
+    result = MingCLI(repo, expected_upstream_commit=None).generate("test", tmp_path / "out", width=64, height=64,
                                     device="cpu", device_map="none", dtype="float32")
     assert result.command[result.command.index("--device") + 1] == "cpu"
     assert result.command[result.command.index("--device-map") + 1] == "none"
@@ -70,6 +70,6 @@ def test_ming_adapter_rejects_unsupported_controls(tmp_path, kwargs):
     repo = tmp_path / "Ming-Image"
     repo.mkdir()
     (repo / "infer.py").write_text("raise SystemExit(0)\n")
-    runner = MingCLI(repo)
+    runner = MingCLI(repo, expected_upstream_commit=None)
     with pytest.raises(ValueError):
         runner.generate("x", tmp_path / "out", width=64, height=64, **kwargs)
