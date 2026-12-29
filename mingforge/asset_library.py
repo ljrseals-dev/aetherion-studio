@@ -5,6 +5,7 @@ provenance in SQLite. It does not parse or execute imported content.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -53,13 +54,21 @@ class AssetLibrary:
             raise AssetImportError("asset storage paths cannot be symlinks")
         self._initialize()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         if self.database.is_symlink():
             raise AssetImportError("asset database cannot be a symlink")
         connection = sqlite3.connect(self.database)
         connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        return connection
+        try:
+            connection.execute("PRAGMA foreign_keys = ON")
+            yield connection
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     def _initialize(self) -> None:
         with self._connect() as connection:
