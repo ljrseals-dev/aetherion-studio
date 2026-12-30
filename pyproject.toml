@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mingforge-design-lab"
-version = "0.1.0"
-description = "Image-pipeline optimization companion for Ming-Image design workflows"
+name = "aetherion-studio"
+version = "0.2.0"
+description = "Local-first visual production studio with Ming-Image inference and editable layer workflows"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "Pillow>=10.0"]
 
@@ -15,13 +15,14 @@ models = ["huggingface_hub>=0.27"]
 distill = ["torch>=2.2", "transformers>=4.45", "peft>=0.13", "accelerate>=0.34"]
 
 [project.scripts]
+aetherion = "aetherion.cli:main"
+aetherion-landscape = "mingforge.landscape.cli:main"
 mingforge = "mingforge.cli:main"
-aetherion = "mingforge.cli:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tools/physics_video"]
 
 [tool.setuptools.packages.find]
-include = ["mingforge*"]
+include = ["aetherion*", "mingforge*"]
 exclude = ["vendor*"]
